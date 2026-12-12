@@ -1,10 +1,10 @@
 package com.sushanth.poplauncher.data.model
 
 enum class GestureType(val label: String, val description: String) {
-    DOUBLE_TAP("Double Tap", "Double tap on empty space"),
-    TRIPLE_TAP("Triple Tap", "Triple tap on empty space"),
-    SWIPE_DOWN("Swipe Down", "Swipe downward on empty space"),
-    SWIPE_UP("Swipe Up", "Swipe upward on empty space");
+    DOUBLE_TAP("Double tap", "Double tap on empty space"),
+    TRIPLE_TAP("Triple tap", "Triple tap on empty space"),
+    SWIPE_DOWN("Swipe down", "Swipe downward on empty space"),
+    SWIPE_UP("Swipe up", "Swipe upward on empty space");
 
     val displayName: String get() = label
 }
@@ -19,7 +19,10 @@ enum class GestureActionType(val label: String) {
     @Deprecated("Use OPEN_NOTIFICATION_SHADE instead", ReplaceWith("OPEN_NOTIFICATION_SHADE"))
     OPEN_NOTIFICATIONS("Open Notifications"),
     OPEN_PRIVATE_SPACE("Open Private Space"),
-    OPEN_HIDDEN_APPS("Open Hidden Apps"),
+    OPEN_HIDDEN_APPS("Open hidden apps"),
+    OPEN_DIGITAL_ASSISTANT("Open digital assistant"),
+    /** Turns the display off through the accessibility service (no device admin needed). */
+    TURN_SCREEN_OFF("Turn Screen Off"),
     @Deprecated("Removed to avoid sensitive Device Administrator permissions")
     LOCK_SCREEN("Lock Screen")
 }

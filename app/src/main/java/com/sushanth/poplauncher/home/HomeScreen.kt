@@ -1,11 +1,19 @@
 package com.sushanth.poplauncher.home
 
+import kotlinx.coroutines.flow.drop
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.LauncherApps
-import android.provider.AlarmClock
 import android.provider.Settings
 import android.util.Log
 import android.view.ViewConfiguration
@@ -26,6 +34,16 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Rect
+import com.sushanth.poplauncher.widgets.builtin.types.AudioVisualizerBars
+import com.sushanth.poplauncher.widgets.builtin.types.rememberAudioBands
+import com.sushanth.poplauncher.widgets.builtin.types.rememberNowPlaying
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,9 +65,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,28 +75,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import androidx.compose.runtime.State
 import androidx.lifecycle.Lifecycle
+import com.sushanth.poplauncher.bubble.SearchObstacle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sushanth.poplauncher.MainActivity
+import com.sushanth.poplauncher.accessibility.ScreenOffAccessibilityService
+import com.sushanth.poplauncher.settings.ScreenOffDisclosureDialog
+import com.sushanth.poplauncher.device.DeviceVendor
 import com.sushanth.poplauncher.bubble.FloatingAppBubbleContainer
 import com.sushanth.poplauncher.bubble.MultiAppBubbleContainer
 import com.sushanth.poplauncher.data.model.AiLaunchMode
@@ -102,6 +122,8 @@ import com.sushanth.poplauncher.widgets.DedicatedWidgetPage
 import com.sushanth.poplauncher.widgets.LauncherAppWidgetHost
 import com.sushanth.poplauncher.widgets.WidgetManager
 import com.sushanth.poplauncher.widgets.custom.ActionType
+import com.sushanth.poplauncher.widgets.builtin.BuiltinWidget
+import com.sushanth.poplauncher.widgets.builtin.BuiltinWidgetRepository
 import com.sushanth.poplauncher.widgets.custom.CustomWidgetRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -120,18 +142,34 @@ fun HomeScreen(
     settingsRepository: SettingsRepository,
     widgetManager: WidgetManager,
     customWidgetRepository: CustomWidgetRepository,
+    builtinWidgetRepository: BuiltinWidgetRepository,
     appWidgetHost: LauncherAppWidgetHost,
     onOpenSettings: () -> Unit,
     onOpenHiddenAppsSetup: () -> Unit,
     onAddWidgetClick: () -> Unit,
-    onLaunchEntity: (SearchEntity, String) -> Unit
+    onLaunchEntity: (SearchEntity, String) -> Unit,
+    /** Page to open on: 0 = home, 1 = widget page (e.g. right after adding a widget there). */
+    startPage: Int = 0,
+    onStartPageShown: () -> Unit = {},
+    /** Changes each time the Home button is pressed while the launcher is showing. */
+    homePressCount: Int = 0
 ) {
-    val searchState by searchRepository.searchState.collectAsState()
-    val settings by settingsRepository.settings.collectAsState()
-    val apps by appRepository.installedApps.collectAsState()
-    val pageWidgetIds by widgetManager.pageWidgetIds.collectAsState()
-    val widgetLayouts by widgetManager.widgetLayouts.collectAsState()
-    val customWidgets by customWidgetRepository.customWidgets.collectAsState()
+    val searchState by searchRepository.searchState.collectAsStateWithLifecycle()
+    val settings by settingsRepository.settings.collectAsStateWithLifecycle()
+    val apps by appRepository.installedApps.collectAsStateWithLifecycle()
+    val pageWidgetIds by widgetManager.pageWidgetIds.collectAsStateWithLifecycle()
+    val widgetLayouts by widgetManager.widgetLayouts.collectAsStateWithLifecycle()
+    val customWidgets by customWidgetRepository.customWidgets.collectAsStateWithLifecycle()
+    val builtinWidgets by builtinWidgetRepository.widgets.collectAsStateWithLifecycle()
+    val homeWidgets = remember(builtinWidgets) { builtinWidgets.filter { it.onHome } }
+    val pageBuiltinWidgets = remember(builtinWidgets) { builtinWidgets.filterNot { it.onHome } }
+    // On-screen rectangles of home widgets; floating bubbles bounce off them.
+    var homeWidgetRects by remember { mutableStateOf<List<Rect>>(emptyList()) }
+    val allowWidgetOverlap by widgetManager.allowOverlap.collectAsStateWithLifecycle()
+    // While a widget is being moved or resized, page swipes would fight the drag.
+    var homeWidgetEditing by remember { mutableStateOf(false) }
+    var pageWidgetEditing by remember { mutableStateOf(false) }
+    var homeBoxOrigin by remember { mutableStateOf(Offset.Zero) }
 
     var searchQuery by remember { mutableStateOf("") }
     var isSearchOpen by remember { mutableStateOf(false) }
@@ -139,7 +177,9 @@ fun HomeScreen(
     var isHiddenAppsBubblesOpen by remember { mutableStateOf(false) }
     var activeGroupBubbles by remember { mutableStateOf<AppGroup?>(null) }
 
-    val pagerState = rememberPagerState { 2 }
+    val pagerState = rememberPagerState(initialPage = startPage) { 2 }
+    // Only the first return lands on that page; later visits start on home again.
+    LaunchedEffect(Unit) { onStartPageShown() }
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
     val mainActivity = context as? MainActivity
@@ -175,6 +215,20 @@ fun HomeScreen(
         }
     }
 
+    // Home closes whatever is open on top of the home screen, like other launchers.
+    // Only presses made while this screen is showing count; the value it was created with is old
+    // (otherwise coming back to home, e.g. onto the widget page after adding a widget, would reset it).
+    val initialHomePressCount = remember { homePressCount }
+    LaunchedEffect(homePressCount) {
+        if (homePressCount == initialHomePressCount) return@LaunchedEffect
+        isSearchOpen = false
+        searchQuery = ""
+        isContextMenuOpen = false
+        isHiddenAppsBubblesOpen = false
+        activeGroupBubbles = null
+        if (pagerState.currentPage != 0) pagerState.animateScrollToPage(0)
+    }
+
     BackHandler(enabled = isSearchOpen || isContextMenuOpen || searchState.activeBubbleApp != null || isHiddenAppsBubblesOpen || activeGroupBubbles != null || pagerState.currentPage != 0) {
         if (searchState.activeBubbleApp != null) {
             searchQuery = ""
@@ -196,9 +250,20 @@ fun HomeScreen(
         }
     }
 
-    var searchObstaclePos by remember { mutableStateOf<Offset?>(null) }
-    var searchObstacleRadius by remember { mutableFloatStateOf(0f) }
-    var searchObstacleVel by remember { mutableStateOf(Offset.Zero) }
+    // Search button position for bubble collisions (not Compose state; see SearchObstacle).
+    val searchObstacle = remember { SearchObstacle() }
+
+    // A light tick the moment a page swipe crosses halfway, in step with the finger.
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.drop(1).collect {
+            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        }
+    }
+
+    // Soft shadow behind home text when it sits on a wallpaper, so it never gets lost.
+    val legibleShadow = if (settings.showWallpaper) Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 2f), 14f) else null
+    val wantsMusic = settings.showClockMusicPlayer || (settings.showClock && settings.showClockVisualizer)
+    val nowPlaying = rememberNowPlaying(enabled = wantsMusic && isAppResumed)
 
     val timePattern = if (settings.clock24Hour) "HH:mm" else "hh:mm a"
     val timeFormatter = remember(settings.clock24Hour) {
@@ -254,10 +319,23 @@ fun HomeScreen(
         refreshClock()
         while (true) {
             val nowMs = System.currentTimeMillis()
-            val millisUntilNextMinute = (60_000L - (nowMs % 60_000L)).coerceAtLeast(500L)
-            delay(minOf(1000L, millisUntilNextMinute))
+            // The clock shows minutes only: wake once just after each minute boundary
+            // (ACTION_TIME_TICK above also covers this; this is a backup).
+            val millisUntilNextMinute = 60_000L - (nowMs % 60_000L) + 50L
+            delay(millisUntilNextMinute)
             refreshClock()
         }
+    }
+
+    var showScreenOffSetup by remember { mutableStateOf(false) }
+    if (showScreenOffSetup) {
+        ScreenOffDisclosureDialog(
+            onAgree = {
+                showScreenOffSetup = false
+                ScreenOffAccessibilityService.openAccessibilitySettings(context)
+            },
+            onDismiss = { showScreenOffSetup = false }
+        )
     }
 
     fun executeGestureAction(config: GestureConfig) {
@@ -323,6 +401,18 @@ fun HomeScreen(
                     isHiddenAppsBubblesOpen = true
                 }
             }
+            GestureActionType.OPEN_DIGITAL_ASSISTANT -> {
+                launchDigitalAssistant(context)
+            }
+            GestureActionType.TURN_SCREEN_OFF -> {
+                when {
+                    !ScreenOffAccessibilityService.isSupported ->
+                        Toast.makeText(context, "Turning the screen off needs Android 9 or newer", Toast.LENGTH_SHORT).show()
+                    ScreenOffAccessibilityService.turnScreenOff() -> Unit
+                    !ScreenOffAccessibilityService.isEnabled(context) -> showScreenOffSetup = true
+                    else -> Toast.makeText(context, "Couldn't turn the screen off. Try turning the PopLauncher screen off service off and on again.", Toast.LENGTH_LONG).show()
+                }
+            }
             @Suppress("DEPRECATION")
             GestureActionType.LOCK_SCREEN -> {
                 // Device admin lock screen removed as requested
@@ -350,8 +440,11 @@ fun HomeScreen(
         settingsRepository.getBubbleConfig()
     }
 
-    val showDefaultLauncherBanner = settings.hasCompletedOnboarding && !isDefault
-    val showFileAccessBanner = settings.hasCompletedOnboarding &&
+    // The "set as default" banner can be dismissed; it stays hidden until the next app start.
+    var defaultBannerDismissed by rememberSaveable { mutableStateOf(false) }
+    val showDefaultLauncherBanner = settings.hasCompletedOnboarding && !isDefault && !defaultBannerDismissed
+    var fileBannerDismissed by rememberSaveable { mutableStateOf(false) }
+    val showFileAccessBanner = !fileBannerDismissed && settings.hasCompletedOnboarding &&
         settings.enabledProviders.contains(SearchType.FILE) && fileAccessMissing
 
     // Wallpaper / Transparent / Solid Background Main Scaffold
@@ -369,6 +462,7 @@ fun HomeScreen(
     ) {
         HorizontalPager(
             state = pagerState,
+            userScrollEnabled = !homeWidgetEditing && !pageWidgetEditing,
             modifier = Modifier.fillMaxSize()
         ) { page ->
             when (page) {
@@ -379,6 +473,20 @@ fun HomeScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            // On a wallpaper, a soft dark wash behind the clock keeps it readable.
+                            .drawBehind {
+                                if (settings.showWallpaper) {
+                                    drawRect(
+                                        Brush.verticalGradient(
+                                            0f to Color.Black.copy(alpha = 0.38f),
+                                            1f to Color.Transparent,
+                                            endY = size.height * 0.45f
+                                        ),
+                                        size = androidx.compose.ui.geometry.Size(size.width, size.height * 0.45f)
+                                    )
+                                }
+                            }
+                            .onGloballyPositioned { homeBoxOrigin = it.positionInRoot() }
                             .pointerInput(settings) {
                                 val touchSlop = viewConfiguration.touchSlop
                                 val minSwipeDistance = 85.dp.toPx()
@@ -387,6 +495,9 @@ fun HomeScreen(
                                     val down = awaitFirstDown(requireUnconsumed = true)
                                     val downTime = System.currentTimeMillis()
                                     val startPos = down.position
+                                    // Presses on a home widget belong to the widget (its own long-press edits it).
+                                    val rootPos = startPos + homeBoxOrigin
+                                    if (homeWidgetEditing || homeWidgetRects.any { it.contains(rootPos) }) return@awaitEachGesture
                                     var isDragDetected = false
                                     var dragConsumed = false
                                     var swipeTriggered = false
@@ -497,7 +608,7 @@ fun HomeScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             if (showDefaultLauncherBanner) {
-                                Box(
+                                Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(16.dp))
@@ -505,19 +616,28 @@ fun HomeScreen(
                                         .clickable {
                                             mainActivity?.requestSetDefaultLauncher() ?: requestSetDefaultLauncher(context)
                                         }
-                                        .padding(16.dp)
-                                 ) {
-                                    Column {
+                                        .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
                                         Text(
-                                            text = "Set Pop Launcher as Default",
-                                            fontWeight = FontWeight.Bold,
+                                            text = "Make PopLauncher your home screen",
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 14.sp,
                                             color = MaterialTheme.colorScheme.onPrimaryContainer
                                         )
-                                        Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = "Tap to choose your Home app",
-                                            fontSize = 13.sp,
+                                            text = "Tap to choose your home app",
+                                            fontSize = 12.sp,
                                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                        )
+                                    }
+                                    IconButton(onClick = { defaultBannerDismissed = true }) {
+                                        Icon(
+                                            Icons.Outlined.Close,
+                                            contentDescription = "Dismiss",
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
@@ -525,25 +645,38 @@ fun HomeScreen(
 
                             if (showFileAccessBanner) {
                                 if (showDefaultLauncherBanner) Spacer(modifier = Modifier.height(10.dp))
-                                Box(
+                                Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(16.dp))
                                         .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f))
                                         .clickable { mainActivity?.requestFileSearchAccess() }
-                                        .padding(16.dp)
+                                        .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column {
+                                    Column(Modifier.weight(1f)) {
                                         Text(
-                                            text = "Allow file access",
-                                            fontWeight = FontWeight.Bold,
+                                            text = "Search your files",
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 14.sp,
                                             color = MaterialTheme.colorScheme.onSecondaryContainer
                                         )
-                                        Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = "Needed to find documents, PDFs and downloads in search",
-                                            fontSize = 13.sp,
+                                            text = "Allow access to find documents and downloads",
+                                            fontSize = 12.sp,
+                                            lineHeight = 16.sp,
                                             color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                                        )
+                                    }
+                                    TextButton(onClick = { mainActivity?.requestFileSearchAccess() }) {
+                                        Text("Allow", color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Medium)
+                                    }
+                                    IconButton(onClick = { fileBannerDismissed = true }) {
+                                        Icon(
+                                            Icons.Outlined.Close,
+                                            contentDescription = "Dismiss",
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
@@ -553,22 +686,57 @@ fun HomeScreen(
 
                             // 1. FLOATING CLOCK & DATE
                             if (settings.showClock) {
-                                Text(
-                                    text = currentTime,
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    fontSize = 68.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = (-2).sp,
-                                    modifier = Modifier.clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null
-                                    ) {
-                                        val clockIntent = Intent(AlarmClock.ACTION_SHOW_ALARMS).apply {
-                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        }
-                                        runCatching { context.startActivity(clockIntent) }
-                                    }
+                                // The clock, flanked by two fixed "wings" of bars that dance while music
+                                // plays. The wings keep their space when hidden so the time never shifts.
+                                val wingsVisible = settings.showClockVisualizer && nowPlaying.isPlaying
+                                val wingAlpha by animateFloatAsState(if (wingsVisible) 1f else 0f, tween(450), label = "wings")
+                                // One Visualizer feeds both wings.
+                                val wingBands = rememberAudioBands(
+                                    enabled = settings.showClockVisualizer && wingsVisible && isAppResumed,
+                                    bands = 6
                                 )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (settings.showClockVisualizer) {
+                                        AudioVisualizerBars(
+                                            playing = wingsVisible && isAppResumed,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.width(36.dp).height(50.dp).graphicsLayer { alpha = wingAlpha },
+                                            bars = 6,
+                                            nowPlaying = nowPlaying,
+                                            sharedBands = { wingBands },
+                                            mirrored = true,
+                                            taper = true
+                                        )
+                                        Spacer(Modifier.width(14.dp))
+                                    }
+                                    Text(
+                                        text = currentTime,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                        style = TextStyle(shadow = legibleShadow),
+                                        fontSize = 68.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        letterSpacing = (-2).sp,
+                                        modifier = Modifier.clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            runCatching { context.startActivity(DeviceVendor.clockIntent(context)) }
+                                        }
+                                    )
+                                    if (settings.showClockVisualizer) {
+                                        Spacer(Modifier.width(14.dp))
+                                        AudioVisualizerBars(
+                                            playing = wingsVisible && isAppResumed,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.width(36.dp).height(50.dp).graphicsLayer { alpha = wingAlpha },
+                                            bars = 6,
+                                            nowPlaying = nowPlaying,
+                                            sharedBands = { wingBands },
+                                            taper = true
+                                        )
+                                    }
+                                }
                             }
                             if (settings.showDate) {
                                 if (settings.showClock) {
@@ -577,6 +745,7 @@ fun HomeScreen(
                                 Text(
                                     text = currentDate,
                                     color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.9f),
+                                    style = TextStyle(shadow = legibleShadow),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Normal,
                                     letterSpacing = 0.2.sp,
@@ -593,8 +762,45 @@ fun HomeScreen(
                                 )
                             }
 
-                            // Clean, calm empty space fills the home screen (ZERO widgets on Page 0)
-                            Spacer(modifier = Modifier.weight(1f))
+                            if (settings.showClockMusicPlayer) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                ClockMusicPlayer(now = nowPlaying, onWallpaper = settings.showWallpaper)
+                            }
+
+                            // Home screen widgets (built-in widgets the user placed here); calm empty space otherwise.
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .clipToBounds()
+                                    .padding(top = 24.dp, bottom = 12.dp)
+                            ) {
+                                if (homeWidgets.isNotEmpty()) {
+                                    HomeWidgetArea(
+                                        widgets = homeWidgets,
+                                        layouts = widgetLayouts,
+                                        onUpdateLayouts = { widgetManager.updateLayouts(it) },
+                                        onEditingChange = { homeWidgetEditing = it },
+                                        onRemove = { id ->
+                                            builtinWidgetRepository.remove(id)
+                                            widgetManager.removeLayout(WidgetManager.homeKeyFor(id))
+                                            widgetManager.removeLayout(BuiltinWidget.layoutKeyFor(id))
+                                        },
+                                        onSetStyle = { id, style -> builtinWidgetRepository.setStyle(id, style) },
+                                        onUpdateConfig = { id, changes -> builtinWidgetRepository.updateConfig(id, changes) },
+                                        onMoveToWidgetPage = { id ->
+                                            // Fresh spot on the widget page instead of an old, possibly taken one.
+                                            widgetManager.removeLayout(WidgetManager.homeKeyFor(id))
+                                            widgetManager.removeLayout(BuiltinWidget.layoutKeyFor(id))
+                                            builtinWidgetRepository.setOnHome(id, false)
+                                            Toast.makeText(context, "Moved to the widget page", Toast.LENGTH_SHORT).show()
+                                        },
+                                        onBoundsChanged = { homeWidgetRects = it }
+                                    )
+                                } else {
+                                    LaunchedEffect(Unit) { homeWidgetRects = emptyList() }
+                                }
+                            }
 
                             // 2. CONTINUOUS FLOATING MOVING CIRCULAR SEARCH BUTTON
                             val shouldAnimateSearchButton = settings.searchAnimationEnabled &&
@@ -608,17 +814,14 @@ fun HomeScreen(
                                     pendingTapJob?.cancel()
                                     tapCount = 0
                                     lastTapTime = 0L
+                                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                                     isSearchOpen = true
                                 },
                                 onLongClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     launchAiAssistant(context, settings)
                                 },
-                                onPositionUpdate = { pos, radius, vel ->
-                                    searchObstaclePos = pos
-                                    searchObstacleRadius = radius
-                                    searchObstacleVel = vel
-                                }
+                                obstacle = searchObstacle
                             )
 
                             Spacer(modifier = Modifier.height(44.dp))
@@ -635,24 +838,55 @@ fun HomeScreen(
                         widgetLayouts = widgetLayouts,
                         appWidgetHost = appWidgetHost,
                         widgetManager = widgetManager,
+                        isCurrentPage = pagerState.currentPage == 1,
                         onRemoveWidget = { id ->
                             widgetManager.removePageWidget(id, appWidgetHost)
+                        },
+                        onReconfigureWidget = { id ->
+                            (context as? MainActivity)?.reconfigureWidget(id)
                         },
                         onRemoveCustomWidget = { id ->
                             customWidgetRepository.deleteCustomWidget(id)
                             widgetManager.removeLayout("custom:$id")
                         },
-                        onUpdateWidgetLayout = { key, gridX, gridY, spanX, spanY ->
-                            widgetManager.updateWidgetLayout(key, gridX, gridY, spanX, spanY)
+                        builtinWidgets = pageBuiltinWidgets,
+                        allowOverlap = allowWidgetOverlap,
+                        onAllowOverlapChange = { widgetManager.setAllowOverlap(it) },
+                        onEditingChange = { pageWidgetEditing = it },
+                        onMoveBuiltinToHome = { id ->
+                            widgetManager.removeLayout(BuiltinWidget.layoutKeyFor(id))
+                            widgetManager.removeLayout(WidgetManager.homeKeyFor(id))
+                            builtinWidgetRepository.setOnHome(id, true)
+                            scope.launch { pagerState.animateScrollToPage(0) }
                         },
+                        onRemoveBuiltinWidget = { id ->
+                            builtinWidgetRepository.remove(id)
+                            widgetManager.removeLayout(BuiltinWidget.layoutKeyFor(id))
+                            widgetManager.removeLayout(WidgetManager.homeKeyFor(id))
+                        },
+                        onSetBuiltinStyle = { id, style -> builtinWidgetRepository.setStyle(id, style) },
+                        onUpdateBuiltinConfig = { id, changes -> builtinWidgetRepository.updateConfig(id, changes) },
+                        onUpdateLayouts = { widgetManager.updateLayouts(it) },
                         onActionCustomWidget = { widgetId, action, targetVar, param ->
                             when (action) {
                                 ActionType.OPEN_APP -> {
                                     val pkg = param.ifBlank { targetVar }.trim()
                                     if (pkg.isNotEmpty()) {
-                                        val launchIntent = context.packageManager.getLaunchIntentForPackage(pkg)
-                                        if (launchIntent != null) {
-                                            runCatching { context.startActivity(launchIntent) }
+                                        val matchingApp = apps.firstOrNull { it.matchesIdentifier(pkg) }
+                                        if (matchingApp != null && matchingApp.componentName != null && matchingApp.userHandle != null) {
+                                            val launcherApps = context.getSystemService(LauncherApps::class.java)
+                                            try {
+                                                launcherApps?.startMainActivity(matchingApp.componentName, matchingApp.userHandle, null, null)
+                                            } catch (_: Exception) {
+                                                val intent = matchingApp.launchIntent
+                                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                runCatching { context.startActivity(intent) }
+                                            }
+                                        } else {
+                                            val launchIntent = context.packageManager.getLaunchIntentForPackage(pkg.substringBefore("#"))
+                                            if (launchIntent != null) {
+                                                runCatching { context.startActivity(launchIntent) }
+                                            }
                                         }
                                     }
                                 }
@@ -696,7 +930,36 @@ fun HomeScreen(
                         onLongPressEmpty = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             isContextMenuOpen = true
-                        }
+                        },
+                        onAddWidget = onAddWidgetClick
+                    )
+                }
+            }
+        }
+
+        // Two-dot page indicator, shown while on (or swiping to) the widget page.
+        val towardWidgets = (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
+        if (towardWidgets > 0.01f && !isSearchOpen) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 16.dp)
+                    .graphicsLayer { alpha = towardWidgets }
+            ) {
+                listOf(0, 1).forEach { page ->
+                    val active = (page == 1) == (towardWidgets > 0.5f)
+                    Box(
+                        Modifier
+                            .height(6.dp)
+                            .width(if (active) 16.dp else 6.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (active) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
+                            )
                     )
                 }
             }
@@ -790,9 +1053,8 @@ fun HomeScreen(
                 iconDrawable = icon,
                 bubbleConfig = bubbleConfig,
                 modifier = Modifier.fillMaxSize(),
-                searchObstaclePosition = searchObstaclePos,
-                searchObstacleRadius = searchObstacleRadius,
-                searchObstacleVelocity = searchObstacleVel,
+                searchObstacle = searchObstacle,
+                widgetObstacles = homeWidgetRects,
                 onDismiss = {
                     searchQuery = ""
                     searchRepository.clearSearch()
@@ -823,9 +1085,8 @@ fun HomeScreen(
                     bubbleConfig = bubbleConfig,
                     getAppIcon = { pkg, userHandle -> appRepository.getAppIcon(pkg, settings.themePalette.isMonochrome, userHandle) },
                     modifier = Modifier.fillMaxSize(),
-                    searchObstaclePosition = searchObstaclePos,
-                    searchObstacleRadius = searchObstacleRadius,
-                    searchObstacleVelocity = searchObstacleVel,
+                    searchObstacle = searchObstacle,
+                    widgetObstacles = homeWidgetRects,
                     onDismiss = { isHiddenAppsBubblesOpen = false },
                     onAppLaunch = { launchedApp ->
                         isHiddenAppsBubblesOpen = false
@@ -857,9 +1118,8 @@ fun HomeScreen(
                     bubbleConfig = bubbleConfig,
                     getAppIcon = { pkg, userHandle -> appRepository.getAppIcon(pkg, settings.themePalette.isMonochrome, userHandle) },
                     modifier = Modifier.fillMaxSize(),
-                    searchObstaclePosition = searchObstaclePos,
-                    searchObstacleRadius = searchObstacleRadius,
-                    searchObstacleVelocity = searchObstacleVel,
+                    searchObstacle = searchObstacle,
+                    widgetObstacles = homeWidgetRects,
                     onDismiss = { activeGroupBubbles = null },
                     onAppLaunch = { launchedApp ->
                         activeGroupBubbles = null
@@ -893,85 +1153,54 @@ private fun FloatingSearchButton(
     animate: Boolean,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
-    onPositionUpdate: ((position: Offset?, radius: Float, velocity: Offset) -> Unit)? = null
+    obstacle: SearchObstacle? = null
 ) {
-    val searchFloatX: Float
-    val searchFloatY: Float
-    val searchRotate: Float
-    val searchScale: Float
-
-    if (animate) {
+    // Animated values are read only inside graphicsLayer (draw phase), so the floating motion
+    // never recomposes this button or the home screen.
+    val motion: List<State<Float>>? = if (animate) {
         val infiniteTransition = rememberInfiniteTransition(label = "SearchIconMotion")
-        val fx by infiniteTransition.animateFloat(
-            initialValue = -45f, targetValue = 45f,
-            animationSpec = infiniteRepeatable(tween(4400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "SearchFloatX"
+        listOf(
+            infiniteTransition.animateFloat(
+                initialValue = -45f, targetValue = 45f,
+                animationSpec = infiniteRepeatable(tween(4400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                label = "SearchFloatX"
+            ),
+            infiniteTransition.animateFloat(
+                initialValue = -26f, targetValue = 26f,
+                animationSpec = infiniteRepeatable(tween(3300, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                label = "SearchFloatY"
+            ),
+            infiniteTransition.animateFloat(
+                initialValue = -5f, targetValue = 5f,
+                animationSpec = infiniteRepeatable(tween(5100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                label = "SearchRotate"
+            ),
+            infiniteTransition.animateFloat(
+                initialValue = 0.96f, targetValue = 1.04f,
+                animationSpec = infiniteRepeatable(tween(3900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                label = "SearchScale"
+            )
         )
-        val fy by infiniteTransition.animateFloat(
-            initialValue = -26f, targetValue = 26f,
-            animationSpec = infiniteRepeatable(tween(3300, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "SearchFloatY"
-        )
-        val rot by infiniteTransition.animateFloat(
-            initialValue = -5f, targetValue = 5f,
-            animationSpec = infiniteRepeatable(tween(5100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "SearchRotate"
-        )
-        val sc by infiniteTransition.animateFloat(
-            initialValue = 0.96f, targetValue = 1.04f,
-            animationSpec = infiniteRepeatable(tween(3900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "SearchScale"
-        )
-        searchFloatX = fx
-        searchFloatY = fy
-        searchRotate = rot
-        searchScale = sc
-    } else {
-        searchFloatX = 0f
-        searchFloatY = 0f
-        searchRotate = 0f
-        searchScale = 1f
+    } else null
+
+    // Plain (non-state) layout info, written during layout and read during draw.
+    val base = remember { floatArrayOf(Float.NaN, 0f, 0f) } // centerX, centerY, radius
+
+    DisposableEffect(obstacle) {
+        onDispose { obstacle?.clear() }
     }
 
-    var baseCenter by remember { mutableStateOf<Offset?>(null) }
-    var radiusPx by remember { mutableFloatStateOf(0f) }
-    var lastObstaclePos by remember { mutableStateOf<Offset?>(null) }
-    var lastObstacleTime by remember { mutableLongStateOf(0L) }
-
-    LaunchedEffect(searchFloatX, searchFloatY, baseCenter, radiusPx, animate) {
-        val base = baseCenter
-        if (base != null && radiusPx > 0f) {
-            val currentPos = base + Offset(searchFloatX, searchFloatY)
-            val now = System.nanoTime()
-            val vel = if (lastObstacleTime > 0L && lastObstaclePos != null) {
-                val dt = (now - lastObstacleTime) / 1_000_000_000f
-                if (dt in 0.001f..0.2f) {
-                    (currentPos - lastObstaclePos!!) / dt
-                } else {
-                    Offset.Zero
-                }
-            } else {
-                Offset.Zero
-            }
-            lastObstaclePos = currentPos
-            lastObstacleTime = now
-            onPositionUpdate?.invoke(currentPos, radiusPx, vel)
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            onPositionUpdate?.invoke(null, 0f, Offset.Zero)
-        }
-    }
-
-    val motionModifier = if (animate) {
+    val motionModifier = if (motion != null) {
         Modifier.graphicsLayer {
-            translationX = searchFloatX
-            translationY = searchFloatY
-            rotationZ = searchRotate
-            scaleX = searchScale
-            scaleY = searchScale
+            val fx = motion[0].value
+            val fy = motion[1].value
+            translationX = fx
+            translationY = fy
+            rotationZ = motion[2].value
+            val sc = motion[3].value
+            scaleX = sc
+            scaleY = sc
+            if (!base[0].isNaN()) obstacle?.update(base[0] + fx, base[1] + fy, base[2])
         }
     } else {
         Modifier
@@ -984,15 +1213,18 @@ private fun FloatingSearchButton(
                 val rootPos = coordinates.positionInRoot()
                 val w = coordinates.size.width.toFloat()
                 val h = coordinates.size.height.toFloat()
-                baseCenter = Offset(rootPos.x + w / 2f, rootPos.y + h / 2f)
-                radiusPx = minOf(w, h) / 2f
+                base[0] = rootPos.x + w / 2f
+                base[1] = rootPos.y + h / 2f
+                base[2] = minOf(w, h) / 2f
+                val fx = motion?.get(0)?.value ?: 0f
+                val fy = motion?.get(1)?.value ?: 0f
+                obstacle?.update(base[0] + fx, base[1] + fy, base[2])
             }
             .then(motionModifier)
             .size(68.dp)
-            .shadow(16.dp, CircleShape, spotColor = MaterialTheme.colorScheme.primary)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .border(1.5.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f), CircleShape)
+            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f), CircleShape)
             .combinedClickable(
                 onClickLabel = "Open search",
                 onLongClickLabel = "Open AI assistant",
@@ -1010,6 +1242,33 @@ private fun FloatingSearchButton(
     }
 }
 
+/**
+ * Opens the system assistant (or voice command). Returns true if something opened.
+ * With [webSearchFallback], falls back to a plain web search when no assistant is available.
+ */
+fun launchDigitalAssistant(context: Context, webSearchFallback: Boolean = true): Boolean {
+    val pm = context.packageManager
+    val assistIntent = Intent(Intent.ACTION_ASSIST).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    if (assistIntent.resolveActivity(pm) != null) {
+        if (runCatching { context.startActivity(assistIntent) }.isSuccess) return true
+    }
+
+    val voiceIntent = Intent(Intent.ACTION_VOICE_COMMAND).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    if (voiceIntent.resolveActivity(pm) != null) {
+        if (runCatching { context.startActivity(voiceIntent) }.isSuccess) return true
+    }
+
+    if (!webSearchFallback) return false
+    val webSearchIntent = Intent(Intent.ACTION_WEB_SEARCH).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    return runCatching { context.startActivity(webSearchIntent) }.isSuccess
+}
+
 fun launchAiAssistant(context: Context, settings: com.sushanth.poplauncher.data.model.LauncherSettings) {
     val pm = context.packageManager
     val targetPkg = settings.defaultAiAppPackage.trim()
@@ -1017,19 +1276,8 @@ fun launchAiAssistant(context: Context, settings: com.sushanth.poplauncher.data.
     if (settings.defaultAiMode == AiLaunchMode.VOICE_DICTATION) {
         // Prioritize the system voice/assistant overlay ("Ok Google" dictation & text prompt)
         if (targetPkg.isEmpty() || targetPkg == "com.google.android.apps.bard" || targetPkg == "com.google.android.googlequicksearchbox") {
-            val assistIntent = Intent(Intent.ACTION_ASSIST).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            if (assistIntent.resolveActivity(pm) != null) {
-                if (runCatching { context.startActivity(assistIntent) }.isSuccess) return
-            }
-
-            val voiceCommandIntent = Intent(Intent.ACTION_VOICE_COMMAND).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            if (voiceCommandIntent.resolveActivity(pm) != null) {
-                if (runCatching { context.startActivity(voiceCommandIntent) }.isSuccess) return
-            }
+            // No assistant available: fall through and open the AI app itself below.
+            if (launchDigitalAssistant(context, webSearchFallback = false)) return
         } else if (targetPkg == "com.openai.chatgpt") {
             val chatGptVoice = Intent(Intent.ACTION_MAIN).apply {
                 setClassName("com.openai.chatgpt", "com.openai.voice.AssistantActivity")

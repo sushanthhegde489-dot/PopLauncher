@@ -14,7 +14,7 @@ data class ThemePalette(
     companion object {
         val DEFAULT_MAROON = ThemePalette(
             id = "default_maroon",
-            displayName = "Pop Maroon",
+            displayName = "Maroon",
             primary = MaroonLight,
             onPrimary = Color.White,
             accent = Rose,
@@ -23,7 +23,7 @@ data class ThemePalette(
 
         val CYAN = ThemePalette(
             id = "cyan",
-            displayName = "Cyan Pop",
+            displayName = "Cyan",
             primary = CyanPrimary,
             onPrimary = Color.Black,
             accent = CyanSecondary,
@@ -32,7 +32,7 @@ data class ThemePalette(
 
         val AMBER = ThemePalette(
             id = "amber",
-            displayName = "Amber Gold",
+            displayName = "Amber",
             primary = AmberPrimary,
             onPrimary = Color.Black,
             accent = AmberSecondary,
@@ -50,18 +50,18 @@ data class ThemePalette(
 
         val VIOLET = ThemePalette(
             id = "violet",
-            displayName = "Electric Violet",
+            displayName = "Violet",
             primary = VioletPrimary,
-            onPrimary = Color.White,
+            onPrimary = Color.Black,
             accent = VioletSecondary,
             previewDot = VioletPrimary
         )
 
         val CORAL = ThemePalette(
             id = "coral",
-            displayName = "Coral Flame",
+            displayName = "Coral",
             primary = CoralPrimary,
-            onPrimary = Color.White,
+            onPrimary = Color.Black,
             accent = CoralSecondary,
             previewDot = CoralPrimary
         )

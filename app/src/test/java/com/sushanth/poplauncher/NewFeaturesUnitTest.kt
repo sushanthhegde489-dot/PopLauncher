@@ -50,10 +50,10 @@ class NewFeaturesUnitTest {
     @Test
     fun testGestureTypeDisplayNames() {
         assertEquals(4, GestureType.entries.size)
-        assertEquals("Double Tap", GestureType.DOUBLE_TAP.displayName)
-        assertEquals("Triple Tap", GestureType.TRIPLE_TAP.displayName)
-        assertEquals("Swipe Down", GestureType.SWIPE_DOWN.displayName)
-        assertEquals("Swipe Up", GestureType.SWIPE_UP.displayName)
+        assertEquals("Double tap", GestureType.DOUBLE_TAP.displayName)
+        assertEquals("Triple tap", GestureType.TRIPLE_TAP.displayName)
+        assertEquals("Swipe down", GestureType.SWIPE_DOWN.displayName)
+        assertEquals("Swipe up", GestureType.SWIPE_UP.displayName)
     }
 
     @Test

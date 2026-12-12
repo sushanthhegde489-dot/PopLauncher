@@ -1,5 +1,15 @@
 package com.sushanth.poplauncher.widgets
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sushanth.poplauncher.ui.bubbleFill
+import com.sushanth.poplauncher.ui.bleedHorizontally
+import androidx.compose.material3.FilterChip
+import android.os.Build
+import com.sushanth.poplauncher.device.DeviceVendor
+import com.sushanth.poplauncher.widgets.builtin.BuiltinWidgetPickerContent
+import com.sushanth.poplauncher.widgets.builtin.BuiltinWidgetStyle
+import com.sushanth.poplauncher.widgets.builtin.BuiltinWidgetType
+
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
@@ -24,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
@@ -37,6 +48,7 @@ import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -50,7 +62,6 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,10 +93,10 @@ import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URI
 
-private enum class PickerMode { ANDROID, CUSTOM }
+private enum class PickerMode { ANDROID, BUILTIN, CUSTOM }
 
 enum class WidgetCategory(val label: String) {
-    ALL("All"), PRODUCTIVITY("Productivity"), COMMUNICATION("Communication"), MEDIA("Media"), WEATHER("Weather"), TOOLS("Tools"), OTHER("Other")
+    ALL("All"), DEVICE("This phone"), PRODUCTIVITY("Productivity"), COMMUNICATION("Communication"), MEDIA("Media"), WEATHER("Weather"), TOOLS("Tools"), OTHER("Other")
 }
 
 data class VisualWidgetInfo(
@@ -103,22 +114,25 @@ fun VisualWidgetPickerScreen(
     customWidgetRepository: CustomWidgetRepository,
     customWidgetCatalogRepository: CustomWidgetCatalogRepository,
     onWidgetSelected: (AppWidgetProviderInfo) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onBuiltinWidgetSelected: (BuiltinWidgetType, BuiltinWidgetStyle, Boolean) -> Unit = { _, _, _ -> }
 ) {
     val context = LocalContext.current
     val isMonochrome = LocalIsMonochromeTheme.current
     var mode by remember { mutableStateOf(PickerMode.ANDROID) }
     var widgetList by remember { mutableStateOf<List<VisualWidgetInfo>>(emptyList()) }
+    var widgetsLoaded by remember { mutableStateOf(false) }
     var filterQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf(WidgetCategory.ALL) }
-    val catalog by customWidgetCatalogRepository.catalog.collectAsState()
-    val catalogStatus by customWidgetCatalogRepository.status.collectAsState()
-    val ignoredIds by customWidgetCatalogRepository.ignoredIds.collectAsState()
-    val installed by customWidgetRepository.customWidgets.collectAsState()
+    val catalog by customWidgetCatalogRepository.catalog.collectAsStateWithLifecycle()
+    val catalogStatus by customWidgetCatalogRepository.status.collectAsStateWithLifecycle()
+    val ignoredIds by customWidgetCatalogRepository.ignoredIds.collectAsStateWithLifecycle()
+    val installed by customWidgetRepository.customWidgets.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(isMonochrome) {
         widgetList = withContext(Dispatchers.IO) { loadAllVisualWidgets(context, isMonochrome = isMonochrome) }
+        widgetsLoaded = true
     }
 
     LaunchedEffect(mode) {
@@ -147,23 +161,39 @@ fun VisualWidgetPickerScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Add Widget", style = MaterialTheme.typography.headlineSmall)
-                        Text("Choose what you want on the widget page", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Add widget", style = MaterialTheme.typography.headlineSmall)
+                        Text("For your home screen or widget page", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (mode == PickerMode.CUSTOM) {
                         IconButton(onClick = { scope.launch { customWidgetCatalogRepository.refresh() } }) { Icon(Icons.Outlined.Refresh, "Refresh custom widgets") }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    PickerModeButton("Android widgets", mode == PickerMode.ANDROID, Modifier.weight(1f)) { mode = PickerMode.ANDROID }
-                    PickerModeButton("Custom Widgets", mode == PickerMode.CUSTOM, Modifier.weight(1f)) { mode = PickerMode.CUSTOM }
+                // One segmented control for the source, so it reads differently from the filters below.
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(24.dp))
+                        .padding(4.dp)
+                ) {
+                    PickerModeButton("Android", mode == PickerMode.ANDROID, Modifier.weight(1f)) { mode = PickerMode.ANDROID }
+                    PickerModeButton("Built-in", mode == PickerMode.BUILTIN, Modifier.weight(1f)) { mode = PickerMode.BUILTIN }
+                    PickerModeButton("Custom", mode == PickerMode.CUSTOM, Modifier.weight(1f)) { mode = PickerMode.CUSTOM }
                 }
                 Spacer(Modifier.height(8.dp))
                 TextField(
                     value = filterQuery,
                     onValueChange = { filterQuery = it },
-                    placeholder = { Text(if (mode == PickerMode.ANDROID) "Search installed widgets" else "Search custom widgets") },
+                    placeholder = {
+                        Text(
+                            when (mode) {
+                                PickerMode.ANDROID -> "Search installed widgets"
+                                PickerMode.BUILTIN -> "Search built-in widgets"
+                                PickerMode.CUSTOM -> "Search custom widgets"
+                            }
+                        )
+                    },
                     leadingIcon = { Icon(Icons.Outlined.Search, null) },
                     trailingIcon = { if (filterQuery.isNotEmpty()) IconButton(onClick = { filterQuery = "" }) { Icon(Icons.Outlined.Clear, "Clear") } },
                     singleLine = true,
@@ -173,25 +203,50 @@ fun VisualWidgetPickerScreen(
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent
                     ),
+                    shape = RoundedCornerShape(24.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (mode == PickerMode.ANDROID) {
                     Spacer(Modifier.height(8.dp))
-                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.bleedHorizontally(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val vendor = DeviceVendor.current
+                        val hasDeviceWidgets = widgetList.any { it.category == WidgetCategory.DEVICE }
                         WidgetCategory.entries.forEach { category ->
-                            PickerModeButton(category.label, selectedCategory == category) { selectedCategory = category }
+                            if (category == WidgetCategory.DEVICE && !hasDeviceWidgets) return@forEach
+                            val label = if (category == WidgetCategory.DEVICE) vendor.displayName.ifBlank { category.label } else category.label
+                            FilterChip(
+                                selected = selectedCategory == category,
+                                onClick = { selectedCategory = category },
+                                label = { Text(label) }
+                            )
                         }
                     }
                 }
             }
         }
     ) { padding ->
-        if (mode == PickerMode.ANDROID) {
-            if (filteredAndroidWidgets.isEmpty()) {
+        if (mode == PickerMode.BUILTIN) {
+            BuiltinWidgetPickerContent(
+                query = filterQuery,
+                onSelected = onBuiltinWidgetSelected,
+                modifier = Modifier.fillMaxSize().padding(padding).navigationBarsPadding()
+            )
+        } else if (mode == PickerMode.ANDROID) {
+            if (!widgetsLoaded) {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(padding).navigationBarsPadding(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            } else if (filteredAndroidWidgets.isEmpty()) {
                 EmptyPickerState(
                     modifier = Modifier.fillMaxSize().padding(padding).navigationBarsPadding(),
                     title = "No matching Android widgets",
-                    body = "Try another category or search term."
+                    body = "Try another category or search term"
                 )
             } else {
                 LazyVerticalGrid(
@@ -201,7 +256,34 @@ fun VisualWidgetPickerScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    items(filteredAndroidWidgets, key = { "${it.providerInfo.provider}:${it.widgetLabel}" }) { item ->
+                    // The phone maker's own widgets (Nothing, Samsung...) get their own section at the top.
+                    val makerWidgets = filteredAndroidWidgets.filter { it.category == WidgetCategory.DEVICE }
+                    val otherWidgets = filteredAndroidWidgets.filter { it.category != WidgetCategory.DEVICE }
+                    val showSections = makerWidgets.isNotEmpty() && otherWidgets.isNotEmpty()
+                    if (makerWidgets.isNotEmpty()) {
+                        if (showSections) {
+                            item(key = "header-maker", span = { GridItemSpan(maxLineSpan) }) {
+                                PickerSectionHeader(
+                                    title = "${DeviceVendor.current.displayName.ifBlank { "This phone" }} widgets",
+                                    subtitle = if (DeviceVendor.current == DeviceVendor.NOTHING) {
+                                        // Verified on Nothing OS 5: built-in cards go through a service only Nothing-signed apps can bind.
+                                        "From apps on your phone. Nothing Launcher's own cards can't be added outside it."
+                                    } else {
+                                        "Made for your phone"
+                                    }
+                                )
+                            }
+                        }
+                        items(makerWidgets, key = { "${it.providerInfo.provider}:${it.widgetLabel}" }) { item ->
+                            WidgetPreviewCard(item) { onWidgetSelected(item.providerInfo) }
+                        }
+                    }
+                    if (showSections) {
+                        item(key = "header-other", span = { GridItemSpan(maxLineSpan) }) {
+                            PickerSectionHeader(title = "All other widgets", subtitle = null)
+                        }
+                    }
+                    items(otherWidgets, key = { "${it.providerInfo.provider}:${it.widgetLabel}" }) { item ->
                         WidgetPreviewCard(item) { onWidgetSelected(item.providerInfo) }
                     }
                 }
@@ -277,7 +359,7 @@ private fun PublishedWidgetIcon(published: PublishedCustomWidget) {
         if (loadedBitmap != null) {
             Image(loadedBitmap, contentDescription = published.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().padding(4.dp))
         } else {
-            Text(published.icon ?: "□", fontSize = 22.sp)
+            Text(published.icon ?: "□", fontSize = 24.sp)
         }
     }
     Spacer(Modifier.size(12.dp))
@@ -317,12 +399,13 @@ private fun loadThumbnail(url: String): ImageBitmap? {
 private fun PickerModeButton(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
-        modifier = modifier,
+        // The chosen source is a filled bubble.
+        modifier = if (selected) modifier.bubbleFill(MaterialTheme.colorScheme.primaryContainer, androidx.compose.foundation.shape.RoundedCornerShape(50), strength = 0.9f) else modifier,
         colors = ButtonDefaults.textButtonColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
             contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
         )
-    ) { Text(text, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) }
+    ) { Text(text, fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal) }
 }
 
 @Composable
@@ -380,6 +463,16 @@ private fun EmptyPickerState(modifier: Modifier = Modifier, title: String, body:
 }
 
 @Composable
+private fun PickerSectionHeader(title: String, subtitle: String?) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+        if (subtitle != null) {
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
 private fun WidgetPreviewCard(widget: VisualWidgetInfo, onClick: () -> Unit) {
     Column(
         modifier = Modifier
@@ -398,11 +491,17 @@ private fun WidgetPreviewCard(widget: VisualWidgetInfo, onClick: () -> Unit) {
                 Image(widget.previewBitmap.asImageBitmap(), contentDescription = widget.widgetLabel, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(8.dp))
             } else Icon(Icons.Outlined.Widgets, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(36.dp))
         }
-        Text(widget.widgetLabel, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(widget.widgetLabel, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, lineHeight = 18.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (widget.appIconBitmap != null && !widget.appIconBitmap.isRecycled) Image(widget.appIconBitmap.asImageBitmap(), widget.appLabel, modifier = Modifier.size(20.dp))
             Spacer(Modifier.size(8.dp))
-            Text(widget.appLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            // Skip the app name when it just repeats the widget name.
+            Text(
+                if (widget.appLabel.equals(widget.widgetLabel, ignoreCase = true)) "" else widget.appLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
             Text(widget.estimatedSpan, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -415,6 +514,11 @@ private fun loadAllVisualWidgets(context: Context, isMonochrome: Boolean = false
     val profiles = userManager?.userProfiles ?: listOf(android.os.Process.myUserHandle())
     val providers = profiles.flatMap { profile -> runCatching { manager.getInstalledProvidersForProfile(profile) }.getOrDefault(emptyList()) }
         .distinctBy { "${it.provider.packageName}/${it.provider.className}" }
+        // Widgets that only support being pinned from their own app don't belong in a picker.
+        .filterNot {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+                (it.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER) != 0
+        }
 
     return providers.mapNotNull { info ->
         runCatching {
@@ -427,10 +531,19 @@ private fun loadAllVisualWidgets(context: Context, isMonochrome: Boolean = false
             val spanY = ((info.minHeight + 30) / 70).coerceIn(1, 4)
             VisualWidgetInfo(info, appLabel, widgetLabel, appIcon, preview, "${spanX}×$spanY", categorizeWidget(info, appLabel, widgetLabel))
         }.getOrNull()
-    }.sortedWith(compareBy({ it.category.ordinal }, { it.appLabel.lowercase() }, { it.widgetLabel.lowercase() }))
+    }.sortedWith(
+        compareBy(
+            { it.category.ordinal },
+            { DeviceVendor.current.featuredRank(it.providerInfo.provider.packageName) },
+            { it.appLabel.lowercase() },
+            { it.widgetLabel.lowercase() }
+        )
+    )
 }
 
 private fun categorizeWidget(info: AppWidgetProviderInfo, appLabel: String, widgetLabel: String): WidgetCategory {
+    // On Nothing / Samsung phones the maker's own widgets (Nothing widgets, Samsung Clock, Gallery...) lead the list.
+    if (DeviceVendor.current.ownsPackage(info.provider.packageName)) return WidgetCategory.DEVICE
     val text = "${info.provider.packageName} ${info.provider.className} $appLabel $widgetLabel".lowercase()
     return when {
         text.containsAny("weather", "forecast", "climate", "radar", "temperature") -> WidgetCategory.WEATHER

@@ -112,6 +112,8 @@ data class WebOverviewEntity(
     val summaryText: String? = null,
     val isLoading: Boolean = false,
     val isLiveWeb: Boolean = false,
+    /** False when AI Overview is turned off and this card is only a plain web search link. */
+    val isAiOverview: Boolean = true,
     override val searchableTerms: List<String> = emptyList()
 ) : SearchEntity
 

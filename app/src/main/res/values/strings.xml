@@ -5,4 +5,7 @@
     <string name="custom_widgets_manifest_url">https://sushanthhegde489-dot.github.io/poplauncherprivacypolicy/custom-widgets/manifest.json</string>
     <string name="tile_wallpaper_label">Launcher Wallpaper</string>
     <string name="tile_monochrome_label">Monochrome Icons</string>
+    <string name="screen_off_service_label">PopLauncher screen off</string>
+    <string name="screen_off_service_description">Lets PopLauncher turn your screen off when you use the home-screen gesture you chose (for example, double tap). PopLauncher does not read your screen, watch what you type, or collect any data through this service.</string>
+    <string name="media_listener_label">PopLauncher music widget</string>
 </resources>

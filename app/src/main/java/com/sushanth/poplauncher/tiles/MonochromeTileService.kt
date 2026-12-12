@@ -18,11 +18,13 @@ class MonochromeTileService : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
+        settingsRepository.reload()
         updateTileState()
     }
 
     override fun onClick() {
         super.onClick()
+        settingsRepository.reload()
         val isMono = settingsRepository.settings.value.themePalette.isMonochrome
         settingsRepository.setMonochromeMode(!isMono)
         updateTileState()

@@ -88,7 +88,10 @@ class SearchRepository(
                     (old.enabledProviders == new.enabledProviders) &&
                         (old.caseSensitive == new.caseSensitive) &&
                         (old.frictionAppPackages == new.frictionAppPackages) &&
-                        (old.hiddenAppPackages == new.hiddenAppPackages)
+                        (old.hiddenAppPackages == new.hiddenAppPackages) &&
+                        (old.appGroups == new.appGroups) &&
+                        (old.conversationAppPackages == new.conversationAppPackages) &&
+                        (old.geminiApiKey == new.geminiApiKey)
                 }
                 .collect {
                     val currentQuery = _searchState.value.query
@@ -286,7 +289,13 @@ class SearchRepository(
 
         if (generation != searchGeneration.get()) return@withContext
 
+        // Friction apps only open through their bubble, so their shortcuts and deep links must not
+        // offer a side door around it. Chats with a person stay searchable on purpose.
+        val frictionBase = frictionPackages.mapTo(HashSet()) { it.substringBefore("#") }
         val filteredCandidateResults = (appResultsPair + otherResults)
+            .filterNot { entity ->
+                entity is DeepSearchEntity && !entity.id.startsWith("system:") && entity.appPackage in frictionBase
+            }
             .filter { entity ->
                 // Guarantee: Never give search results for apps that do not exist on the user's phone
                 when (entity) {
@@ -321,7 +330,11 @@ class SearchRepository(
             val browserIntent = Intent(Intent.ACTION_VIEW, searchUrl.toUri()).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            val deepSearchOptions = DeepAppSearchProvider.getDeepSearchOptions(query, appContext)
+            val deepSearchOptions = DeepAppSearchProvider.getDeepSearchOptions(
+                query = query,
+                context = appContext,
+                excludedPackages = settings.hiddenAppPackages + settings.frictionAppPackages
+            )
             WebOverviewEntity(
                 query = query,
                 title = "AI Overview for \"$query\"",

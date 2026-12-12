@@ -1,6 +1,9 @@
 package com.sushanth.poplauncher.search
 
 import android.content.ContentUris
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.LauncherApps
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -11,10 +14,15 @@ import android.os.Build
 import android.provider.MediaStore
 import android.util.LruCache
 import android.util.Size
+import android.widget.Toast
+import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,22 +39,56 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.Message
-import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.AccessibilityNew
+import androidx.compose.material.icons.outlined.AirplanemodeActive
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.TravelExplore
+import androidx.compose.material.icons.outlined.BatteryStd
+import androidx.compose.material.icons.outlined.Bluetooth
+import androidx.compose.material.icons.outlined.BrightnessMedium
 import androidx.compose.material.icons.outlined.BubbleChart
 import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.Cast
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.DataUsage
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.DoNotDisturb
+import androidx.compose.material.icons.outlined.Emergency
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.ManageAccounts
+import androidx.compose.material.icons.outlined.Nfc
+import androidx.compose.material.icons.outlined.Nightlight
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.PrivacyTip
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.WifiTethering
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,8 +105,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -82,8 +125,10 @@ import com.sushanth.poplauncher.data.model.MediaEntity
 import com.sushanth.poplauncher.data.model.PersonEntity
 import com.sushanth.poplauncher.data.model.SearchEntity
 import com.sushanth.poplauncher.data.model.WebOverviewEntity
+import androidx.compose.ui.graphics.toArgb
 import com.sushanth.poplauncher.ui.theme.LocalIsMonochromeTheme
 import com.sushanth.poplauncher.util.drawableToBitmap
+import com.sushanth.poplauncher.util.extractDominantColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -142,7 +187,7 @@ private fun WebOverviewCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
             .padding(16.dp)
     ) {
@@ -161,19 +206,18 @@ private fun WebOverviewCard(
                         .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f))
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.AutoAwesome,
-                        contentDescription = "AI Overview",
+                        imageVector = Icons.Outlined.TravelExplore,
+                        contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp)
                     )
                 }
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "AI Overview",
+                    text = if (entity.isAiOverview) "AI Overview" else "Web search",
                     color = MaterialTheme.colorScheme.primary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.5.sp
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 Icon(
@@ -190,7 +234,7 @@ private fun WebOverviewCard(
                 text = entity.title,
                 color = MaterialTheme.colorScheme.onBackground,
                 fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Medium
             )
 
             if (entity.isLoading) {
@@ -210,10 +254,9 @@ private fun WebOverviewCard(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Generating AI overview...",
+                        text = "Writing overview…",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp,
-                        fontStyle = FontStyle.Italic
+                        fontSize = 12.sp
                     )
                 }
             } else if (!entity.summaryText.isNullOrBlank()) {
@@ -229,8 +272,8 @@ private fun WebOverviewCard(
                     Text(
                         text = entity.summaryText,
                         color = MaterialTheme.colorScheme.onBackground,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
                         fontWeight = FontWeight.Normal
                     )
                 }
@@ -238,13 +281,13 @@ private fun WebOverviewCard(
                 Text(
                     text = "Tap to open full search results in browser",
                     color = MaterialTheme.colorScheme.primary,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Normal
                 )
             } else {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Tap to view full web search results in your browser.",
+                    text = "Tap to view full web search results in your browser",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp,
                     lineHeight = 16.sp
@@ -266,9 +309,8 @@ private fun WebOverviewCard(
             Text(
                 text = "Search in installed apps",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Normal,
-                letterSpacing = 0.4.sp
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Normal
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -323,7 +365,7 @@ private fun WebOverviewCard(
                         Text(
                             text = option.title,
                             color = MaterialTheme.colorScheme.onBackground,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Normal,
                             modifier = Modifier.weight(1f)
                         )
@@ -356,7 +398,7 @@ private fun PersonResultCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
             .padding(14.dp)
     ) {
@@ -407,7 +449,7 @@ private fun PersonResultCard(
                     text = person.title,
                     color = MaterialTheme.colorScheme.onBackground,
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Medium
                 )
                 if (!person.subtitle.isNullOrBlank()) {
                     Text(
@@ -421,6 +463,7 @@ private fun PersonResultCard(
             val primaryPhone = person.phoneNumbers.firstOrNull() ?: person.subtitle
             IconButton(
                 onClick = {
+                    com.sushanth.poplauncher.data.indexing.RecentContacts.markContacted(context, person.contactId)
                     if (!primaryPhone.isNullOrBlank()) {
                         val dialIntent = Intent(Intent.ACTION_DIAL).apply {
                             data = "tel:${Uri.encode(primaryPhone)}".toUri()
@@ -464,7 +507,10 @@ private fun PersonResultCard(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
                             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
-                            .clickable { onSubActionClick(conv) }
+                            .clickable {
+                                com.sushanth.poplauncher.data.indexing.RecentContacts.markContacted(context, person.contactId)
+                                onSubActionClick(conv)
+                            }
                             .padding(horizontal = 10.dp, vertical = 8.dp)
                     ) {
                         if (convAppBitmap != null && !convAppBitmap.isRecycled) {
@@ -489,7 +535,7 @@ private fun PersonResultCard(
                         Text(
                             text = conv.title,
                             color = MaterialTheme.colorScheme.onBackground,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Normal,
                             modifier = Modifier.weight(1f),
                             maxLines = 1,
@@ -516,6 +562,242 @@ private val MEDIA_EXTENSIONS = listOf(
 private val VIDEO_EXTENSIONS = listOf(".mp4", ".mkv", ".mov", ".avi", ".3gp", ".webm")
 private val IMAGE_EXTENSIONS = listOf(".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif", ".bmp")
 
+private fun getSystemSettingIcon(id: String): ImageVector = when (id) {
+    "setting:wifi" -> Icons.Outlined.Wifi
+    "setting:bluetooth" -> Icons.Outlined.Bluetooth
+    "setting:display" -> Icons.Outlined.BrightnessMedium
+    "setting:battery" -> Icons.Outlined.BatteryStd
+    "setting:sound" -> Icons.AutoMirrored.Outlined.VolumeUp
+    "setting:storage" -> Icons.Outlined.Storage
+    "setting:apps", "setting:default_apps" -> Icons.Outlined.Apps
+    "setting:notifications" -> Icons.Outlined.Notifications
+    "setting:location" -> Icons.Outlined.LocationOn
+    "setting:hotspot" -> Icons.Outlined.WifiTethering
+    "setting:airplane" -> Icons.Outlined.AirplanemodeActive
+    "setting:developer" -> Icons.Outlined.Code
+    "setting:security" -> Icons.Outlined.Security
+    "setting:privacy" -> Icons.Outlined.PrivacyTip
+    "system:private_space" -> Icons.Outlined.Lock
+    "system:hidden_apps" -> Icons.Outlined.VisibilityOff
+    "setting:date" -> Icons.Outlined.Schedule
+    "setting:language" -> Icons.Outlined.Language
+    "setting:about" -> Icons.Outlined.Info
+    "setting:accessibility" -> Icons.Outlined.AccessibilityNew
+    "setting:nfc" -> Icons.Outlined.Nfc
+    "setting:cast" -> Icons.Outlined.Cast
+    "setting:vpn" -> Icons.Outlined.VpnKey
+    "setting:accounts" -> Icons.Outlined.ManageAccounts
+    "setting:data_usage" -> Icons.Outlined.DataUsage
+    "setting:dnd" -> Icons.Outlined.DoNotDisturb
+    "setting:home" -> Icons.Outlined.Home
+    "setting:night_light" -> Icons.Outlined.Nightlight
+    "setting:emergency" -> Icons.Outlined.Emergency
+    else -> Icons.Outlined.Settings
+}
+
+@Composable
+private fun AppActionDialog(
+    app: AppEntity,
+    appBitmap: Bitmap?,
+    appColor: Color,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+    val errorColor = MaterialTheme.colorScheme.error
+
+    // Built-in system apps can't be uninstalled; updated system apps can still roll back updates.
+    val canUninstall = remember(app.packageName, app.userHandle) { isUninstallable(context, app) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(24.dp),
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(appColor.copy(alpha = 0.2f))
+                        .border(1.5.dp, appColor.copy(alpha = 0.6f), CircleShape)
+                ) {
+                    if (appBitmap != null && !appBitmap.isRecycled) {
+                        Image(
+                            bitmap = appBitmap.asImageBitmap(),
+                            contentDescription = app.title,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.Widgets,
+                            contentDescription = null,
+                            tint = appColor,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(14.dp))
+                Column {
+                    Text(
+                        text = app.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = onSurface
+                    )
+                    Text(
+                        text = app.packageName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                AppActionRow(
+                    icon = Icons.Outlined.Info,
+                    title = "App info",
+                    subtitle = "Storage & cache, permissions, notifications",
+                    tint = appColor,
+                    titleColor = onSurface,
+                    background = appColor.copy(alpha = 0.12f),
+                    borderColor = appColor.copy(alpha = 0.35f),
+                    onClick = {
+                        onDismiss()
+                        if (!openAppInfo(context, app)) {
+                            Toast.makeText(context, "Couldn't open App info", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                )
+
+                if (canUninstall) {
+                    AppActionRow(
+                        icon = Icons.Outlined.Delete,
+                        title = "Uninstall",
+                        subtitle = "Remove app from this device",
+                        tint = errorColor,
+                        titleColor = errorColor,
+                        background = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f),
+                        borderColor = errorColor.copy(alpha = 0.4f),
+                        onClick = {
+                            onDismiss()
+                            if (!requestUninstall(context, app)) {
+                                Toast.makeText(context, "Couldn't start uninstall", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close", color = appColor, fontWeight = FontWeight.Medium)
+            }
+        }
+    )
+}
+
+@Composable
+private fun AppActionRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    tint: Color,
+    titleColor: Color,
+    background: Color,
+    borderColor: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = background,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(modifier = Modifier.width(14.dp))
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = titleColor
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/** Opens the system App info page for the app's own profile (work profile, private space, clones). */
+private fun openAppInfo(context: Context, app: AppEntity): Boolean {
+    val launcherApps = context.getSystemService(LauncherApps::class.java)
+    if (launcherApps != null && app.componentName != null && app.userHandle != null) {
+        val opened = runCatching {
+            launcherApps.startAppDetailsActivity(app.componentName, app.userHandle, null, null)
+        }.isSuccess
+        if (opened) return true
+    }
+    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = Uri.fromParts("package", app.packageName, null)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    return runCatching { context.startActivity(intent) }.isSuccess
+}
+
+/** Shows the system uninstall prompt for the app in its own profile. */
+private fun requestUninstall(context: Context, app: AppEntity): Boolean {
+    val intent = Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.packageName, null)).apply {
+        app.userHandle?.let { putExtra(Intent.EXTRA_USER, it) }
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+    }
+    return runCatching { context.startActivity(intent) }.isSuccess
+}
+
+private fun isUninstallable(context: Context, app: AppEntity): Boolean {
+    val info = runCatching {
+        val launcherApps = context.getSystemService(LauncherApps::class.java)
+        if (launcherApps != null && app.userHandle != null) {
+            launcherApps.getApplicationInfo(app.packageName, 0, app.userHandle)
+        } else {
+            context.packageManager.getApplicationInfo(app.packageName, 0)
+        }
+    }.getOrNull() ?: return true
+    val isSystem = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+    val isUpdatedSystem = (info.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+    return !isSystem || isUpdatedSystem
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun StandardResultRow(
     entity: SearchEntity,
@@ -524,8 +806,28 @@ private fun StandardResultRow(
     modifier: Modifier = Modifier
 ) {
     val isMonochrome = LocalIsMonochromeTheme.current
+    val primaryColor = MaterialTheme.colorScheme.primary
     val bitmap = remember(appIcon, isMonochrome) {
         appIcon?.let { drawableToBitmap(it, isMonochrome) }
+    }
+
+    val haptic = LocalHapticFeedback.current
+    var showAppActions by remember { mutableStateOf(false) }
+
+    if (showAppActions && entity is AppEntity) {
+        val appColor = remember(bitmap, primaryColor) {
+            if (bitmap != null && !bitmap.isRecycled) {
+                Color(extractDominantColor(bitmap, primaryColor.toArgb()))
+            } else {
+                primaryColor
+            }
+        }
+        AppActionDialog(
+            app = entity,
+            appBitmap = bitmap,
+            appColor = appColor,
+            onDismiss = { showAppActions = false }
+        )
     }
 
     val isMediaOrImageFile = entity is MediaEntity ||
@@ -535,31 +837,40 @@ private fun StandardResultRow(
                 MEDIA_EXTENSIONS.any { title.endsWith(it) }
             } == true)
 
+    val isSystemSetting = entity is DeepSearchEntity &&
+            (entity.source == "System Settings" || entity.id.startsWith("setting:") || entity.id.startsWith("system:"))
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClickLabel = if (entity is AppEntity) "App options" else null,
+                onLongClick = if (entity is AppEntity) {
+                    {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        showAppActions = true
+                    }
+                } else null
+            )
+            .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         if (isMediaOrImageFile) {
             MediaItemThumbnail(entity = entity)
-        } else if ((entity is AppEntity || entity is ConversationEntity) && bitmap != null && !bitmap.isRecycled) {
+        } else if ((entity is AppEntity || entity is ConversationEntity || (entity is DeepSearchEntity && !isSystemSetting)) && bitmap != null && !bitmap.isRecycled) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
+                modifier = Modifier.size(40.dp)
             ) {
                 Image(
                     bitmap = bitmap.asImageBitmap(),
-                    contentDescription = entity.title,
+                    contentDescription = null, // the title next to it is read instead
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
                 )
             }
@@ -569,20 +880,21 @@ private fun StandardResultRow(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
+                    .background(MaterialTheme.colorScheme.surface)
             ) {
-                val vector: ImageVector = when (entity) {
-                    is AppEntity -> Icons.Outlined.Widgets
-                    is AppGroupEntity -> Icons.Outlined.Folder
-                    is ConversationEntity -> Icons.AutoMirrored.Outlined.Message
-                    is FileEntity -> Icons.Outlined.Description
-                    is DeepSearchEntity -> Icons.Outlined.Search
+                val vector: ImageVector = when {
+                    entity is AppEntity -> Icons.Outlined.Widgets
+                    entity is AppGroupEntity -> Icons.Outlined.Folder
+                    entity is ConversationEntity -> Icons.AutoMirrored.Outlined.Message
+                    entity is FileEntity -> Icons.Outlined.Description
+                    isSystemSetting -> getSystemSettingIcon(entity.id)
+                    entity is DeepSearchEntity -> Icons.Outlined.Search
                     else -> Icons.Outlined.Widgets
                 }
                 Icon(
                     imageVector = vector,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -594,20 +906,23 @@ private fun StandardResultRow(
             Text(
                 text = entity.title,
                 color = MaterialTheme.colorScheme.onBackground,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
-            if (!entity.subtitle.isNullOrBlank()) {
-                Text(
-                    text = entity.subtitle!!,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            if (!entity.subtitle.isNullOrBlank() || isSystemSetting) {
+                // Settings results already sit under a "System Settings" header, so no per-row tag.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = entity.subtitle ?: "System Setting",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
 
@@ -621,7 +936,7 @@ private fun StandardResultRow(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.BubbleChart,
-                    contentDescription = "Friction Bubble",
+                    contentDescription = "Opens as a bubble",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(16.dp)
                 )
@@ -644,6 +959,9 @@ private fun StandardResultRow(
         }
     }
 }
+
+/** Drops cached media thumbnails when the system is low on memory. */
+internal fun clearThumbnailCache() = thumbnailMemoryCache.evictAll()
 
 // Bounded memory cache in KB (max 6 MB) for media thumbnails
 private val thumbnailMemoryCache = object : LruCache<String, Bitmap>(6 * 1024) {

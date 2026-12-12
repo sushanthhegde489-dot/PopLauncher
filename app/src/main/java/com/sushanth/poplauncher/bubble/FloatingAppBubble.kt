@@ -8,8 +8,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -42,9 +41,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -70,8 +68,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sushanth.poplauncher.data.model.AppEntity
 import com.sushanth.poplauncher.data.model.BubbleConfig
 import com.sushanth.poplauncher.data.model.SearchEntity
-import com.sushanth.poplauncher.ui.theme.ChartAmber
-import com.sushanth.poplauncher.ui.theme.DarkOnBackground
 import com.sushanth.poplauncher.ui.theme.LocalIsMonochromeTheme
 import com.sushanth.poplauncher.util.drawableToBitmap
 import kotlinx.coroutines.delay
@@ -82,7 +78,8 @@ enum class BubbleStage {
     FLOATING_BUBBLE,
     POPPING,
     GRAVITY_FALLING_ICON,
-    MAZE_CHALLENGE
+    MAZE_CHALLENGE,
+    MATH_CHALLENGE
 }
 
 @Composable
@@ -91,9 +88,8 @@ fun FloatingAppBubbleContainer(
     iconDrawable: Drawable?,
     bubbleConfig: BubbleConfig,
     modifier: Modifier = Modifier,
-    searchObstaclePosition: Offset? = null,
-    searchObstacleRadius: Float = 0f,
-    searchObstacleVelocity: Offset = Offset.Zero,
+    searchObstacle: SearchObstacle? = null,
+    widgetObstacles: List<Rect> = emptyList(),
     onDismiss: () -> Unit = {},
     onAppLaunch: (SearchEntity) -> Unit,
 ) {
@@ -128,7 +124,7 @@ fun FloatingAppBubbleContainer(
         }
     }
 
-    val bubbleSizeDp = 92.dp
+    val bubbleSizeDp = 80.dp
     val bubbleSizePx = with(density) { bubbleSizeDp.toPx() }
 
     val iconSizeDp = 70.dp
@@ -141,15 +137,32 @@ fun FloatingAppBubbleContainer(
         physicsEngine.updateConfig(bubbleConfig)
     }
 
-    LaunchedEffect(searchObstaclePosition, searchObstacleRadius, searchObstacleVelocity) {
-        if (searchObstaclePosition != null && searchObstacleRadius > 0f) {
-            physicsEngine.updateObstacle(
-                searchObstaclePosition.x,
-                searchObstaclePosition.y,
-                searchObstacleRadius,
-                searchObstacleVelocity.x,
-                searchObstacleVelocity.y
-            )
+    // The bubble sits 18dp in from the left of its 36dp-wider column; shift widget rects to match.
+    val bubbleInsetPx = with(density) { 18.dp.toPx() }
+    LaunchedEffect(widgetObstacles, bubbleSizePx) {
+        physicsEngine.bubbleRadiusPx = bubbleSizePx / 2f
+        physicsEngine.rectObstacles = widgetObstacles.map {
+            RectObstacle(it.left - bubbleInsetPx, it.top, it.right - bubbleInsetPx, it.bottom)
+        }
+    }
+
+    // Launch out of the search button; fly back into it when dismissed.
+    val launchOrigin = remember {
+        searchObstacle?.takeIf { it.isActive }?.let { Offset(it.x - bubbleInsetPx - bubbleSizePx / 2f, it.y - bubbleSizePx / 2f) }
+    }
+    remember(launchOrigin) { physicsEngine.spawnOrigin = launchOrigin?.let { it.x to it.y } }
+    val appear = remember { Animatable(if (launchOrigin != null) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        appear.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 260f))
+    }
+    var isExiting by remember { mutableStateOf(false) }
+    val exitProgress = remember { Animatable(0f) }
+    var exitFrom by remember { mutableStateOf(Offset.Zero) }
+
+    fun syncObstacle() {
+        val o = searchObstacle
+        if (o != null && o.isActive) {
+            physicsEngine.updateObstacle(o.x, o.y, o.radius, o.vx, o.vy)
         } else {
             physicsEngine.clearObstacle()
         }
@@ -178,22 +191,6 @@ fun FloatingAppBubbleContainer(
         canDismissByBackgroundTap = true
     }
 
-    // Breathing pulse for floating bubble (runs only while bubble stage is active and app is resumed)
-    val pulseScale = remember { Animatable(1f) }
-    LaunchedEffect(currentStage, isResumed) {
-        if (currentStage == BubbleStage.FLOATING_BUBBLE && isResumed) {
-            pulseScale.animateTo(
-                targetValue = 1.05f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(1200, easing = FastOutSlowInEasing),
-                    repeatMode = RepeatMode.Reverse
-                )
-            )
-        } else {
-            pulseScale.snapTo(1f)
-        }
-    }
-
     val isMonochrome = LocalIsMonochromeTheme.current
     val appBitmap = remember(iconDrawable, isMonochrome) {
         iconDrawable?.let { drawableToBitmap(it, isMonochrome) }
@@ -209,6 +206,8 @@ fun FloatingAppBubbleContainer(
 
         if (bubbleConfig.popDifficulty.isMazeChallenge) {
             currentStage = BubbleStage.MAZE_CHALLENGE
+        } else if (bubbleConfig.popDifficulty.isMathChallenge) {
+            currentStage = BubbleStage.MATH_CHALLENGE
         } else {
             currentStage = BubbleStage.POPPING
             gravityEngine.initialize(
@@ -232,8 +231,9 @@ fun FloatingAppBubbleContainer(
 
         while (isActive && currentStage == BubbleStage.FLOATING_BUBBLE && isResumed) {
             withFrameNanos { now ->
-                if (lastFrame != 0L) {
+                if (lastFrame != 0L && !isExiting) {
                     val dt = (now - lastFrame) / 1_000_000_000f
+                    syncObstacle()
                     physicsEngine.update(dt)
                     bubblePosX = physicsEngine.posX
                     bubblePosY = physicsEngine.posY
@@ -295,6 +295,16 @@ fun FloatingAppBubbleContainer(
         }
     }
 
+    LaunchedEffect(isExiting) {
+        if (!isExiting) return@LaunchedEffect
+        exitFrom = Offset(bubblePosX, bubblePosY)
+        if (currentStage == BubbleStage.FLOATING_BUBBLE) {
+            triggerLightHaptic(vibrator)
+            exitProgress.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+        }
+        onDismiss()
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -302,8 +312,8 @@ fun FloatingAppBubbleContainer(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) {
-                if (canDismissByBackgroundTap) {
-                    onDismiss()
+                if (canDismissByBackgroundTap && !isExiting) {
+                    isExiting = true
                 }
             }
             .onGloballyPositioned { coords ->
@@ -335,11 +345,16 @@ fun FloatingAppBubbleContainer(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .graphicsLayer {
-                        val scale = pulseScale.value + (chargeRatio * 0.18f)
-                        translationX = bubblePosX
-                        translationY = bubblePosY
+                        val target = launchOrigin ?: exitFrom
+                        val e = exitProgress.value
+                        val a = appear.value
+                        val scale = (1f + (chargeRatio * 0.18f)) *
+                            (0.25f + 0.75f * a) * (1f - 0.8f * e)
+                        translationX = bubblePosX + (target.x - exitFrom.x) * e
+                        translationY = bubblePosY + (target.y - exitFrom.y) * e
                         scaleX = scale
                         scaleY = scale
+                        alpha = (a * 1.6f).coerceAtMost(1f) * (1f - e)
                     }
                     .size(bubbleSizeDp + 36.dp)
                     .semantics {
@@ -399,56 +414,28 @@ fun FloatingAppBubbleContainer(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(bubbleSizeDp)
-                        .shadow(
-                            elevation = 18.dp,
-                            shape = CircleShape,
-                            ambientColor = MaterialTheme.colorScheme.primaryContainer,
-                            spotColor = MaterialTheme.colorScheme.primary
-                        )
-                        .background(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.85f),
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f),
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.98f)
-                                )
-                            ),
-                            shape = CircleShape
-                        )
-                        .border(
-                            width = 2.dp,
-                            brush = Brush.linearGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.9f),
-                                    MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f),
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-                                )
-                            ),
-                            shape = CircleShape
-                        )
+                        // Flat soap-film disc: one fill, one hairline rim. The hold ring carries the color.
+                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                        .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), CircleShape)
                 ) {
                     if (appBitmap != null && !appBitmap.isRecycled) {
                         Image(
                             bitmap = appBitmap.asImageBitmap(),
                             contentDescription = app.title,
                             modifier = Modifier
-                                .size(52.dp)
+                                .size(46.dp)
                                 .clip(CircleShape)
                         )
                     }
 
                     if (isCharging) {
-                        val tertiaryColor = MaterialTheme.colorScheme.tertiary
-                        val secondaryColor = MaterialTheme.colorScheme.secondary
-                        val arcBrush = remember(tertiaryColor, secondaryColor) {
-                            Brush.sweepGradient(listOf(ChartAmber, tertiaryColor, secondaryColor, ChartAmber))
-                        }
+                        val arcColor = MaterialTheme.colorScheme.primary
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val ratio = chargeRatio
                             if (ratio > 0.01f) {
                                 val strokeWidth = 5.dp.toPx()
                                 drawArc(
-                                    brush = arcBrush,
+                                    color = arcColor,
                                     startAngle = -90f,
                                     sweepAngle = ratio * 360f,
                                     useCenter = false,
@@ -464,15 +451,14 @@ fun FloatingAppBubbleContainer(
                 Box(
                     modifier = Modifier
                         .offset(y = (-2).dp)
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f), CircleShape)
-                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), CircleShape)
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f), CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
                 ) {
                     Text(
-                        text = if (isCharging) "Hold to Pop..." else app.title,
-                        color = DarkOnBackground,
+                        text = if (isCharging) "Keep holding…" else app.title,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -571,14 +557,8 @@ fun FloatingAppBubbleContainer(
                             }
                         }
                     }
-                    .shadow(16.dp, CircleShape, spotColor = MaterialTheme.colorScheme.primary)
-                    .background(
-                        brush = Brush.radialGradient(
-                            listOf(MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f), MaterialTheme.colorScheme.primaryContainer)
-                        ),
-                        shape = CircleShape
-                    )
-                    .border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                    .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), CircleShape)
                     .padding(8.dp)
             ) {
                 if (appBitmap != null && !appBitmap.isRecycled) {
@@ -603,6 +583,17 @@ fun FloatingAppBubbleContainer(
                 onSuccess = { launchedApp ->
                     onAppLaunch(launchedApp)
                 },
+                onDismiss = onDismiss
+            )
+        }
+
+        // -------------------------------------------------------------
+        // STAGE 4: Mindful Math (small +, −, × sums)
+        // -------------------------------------------------------------
+        if (currentStage == BubbleStage.MATH_CHALLENGE) {
+            MathChallengeOverlay(
+                app = app,
+                onSuccess = { launchedApp -> onAppLaunch(launchedApp) },
                 onDismiss = onDismiss
             )
         }

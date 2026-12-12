@@ -8,6 +8,8 @@
         <exclude domain="sharedpref" path="pop_search_index.xml" />
         <exclude domain="sharedpref" path="conversation_cache.xml" />
         <exclude domain="sharedpref" path="contact_cache.xml" />
+        <exclude domain="sharedpref" path="pop_launcher_private_prefs.xml" />
+        <exclude domain="sharedpref" path="pop_launcher_widgets_v2.xml" />
         <exclude domain="database" path="custom_widgets.db" />
     </cloud-backup>
 
@@ -19,6 +21,8 @@
         <exclude domain="sharedpref" path="pop_search_index.xml" />
         <exclude domain="sharedpref" path="conversation_cache.xml" />
         <exclude domain="sharedpref" path="contact_cache.xml" />
+        <exclude domain="sharedpref" path="pop_launcher_private_prefs.xml" />
+        <exclude domain="sharedpref" path="pop_launcher_widgets_v2.xml" />
         <exclude domain="database" path="custom_widgets.db" />
     </device-transfer>
 </data-extraction-rules>

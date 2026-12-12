@@ -4,8 +4,7 @@ import android.graphics.drawable.Drawable
 import android.os.UserHandle
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -36,9 +35,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -47,6 +46,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -62,15 +62,15 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.ui.graphics.toArgb
 import com.sushanth.poplauncher.data.model.AppEntity
 import com.sushanth.poplauncher.data.model.BubbleConfig
-import com.sushanth.poplauncher.ui.theme.DarkOnBackground
 import com.sushanth.poplauncher.ui.theme.LocalIsMonochromeTheme
+import com.sushanth.poplauncher.ui.theme.bestOnColor
 import com.sushanth.poplauncher.util.drawableToBitmap
 import com.sushanth.poplauncher.util.extractDominantColor
 import kotlin.math.hypot
-import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun MultiAppBubbleContainer(
@@ -78,9 +78,8 @@ fun MultiAppBubbleContainer(
     bubbleConfig: BubbleConfig,
     getAppIcon: (String, UserHandle?) -> Drawable?,
     modifier: Modifier = Modifier,
-    searchObstaclePosition: Offset? = null,
-    searchObstacleRadius: Float = 0f,
-    searchObstacleVelocity: Offset = Offset.Zero,
+    searchObstacle: SearchObstacle? = null,
+    widgetObstacles: List<Rect> = emptyList(),
     onDismiss: () -> Unit = {},
     onAppLaunch: (AppEntity) -> Unit,
 ) {
@@ -115,15 +114,40 @@ fun MultiAppBubbleContainer(
         physicsEngine.updateConfig(bubbleConfig)
     }
 
-    LaunchedEffect(searchObstaclePosition, searchObstacleRadius, searchObstacleVelocity) {
-        if (searchObstaclePosition != null && searchObstacleRadius > 0f) {
-            physicsEngine.updateObstacle(
-                searchObstaclePosition.x,
-                searchObstaclePosition.y,
-                searchObstacleRadius,
-                searchObstacleVelocity.x,
-                searchObstacleVelocity.y
-            )
+    // Each bubble sits 18dp in from the left of its 36dp-wider column; shift widget rects to match.
+    val bubbleInsetPx = with(density) { 18.dp.toPx() }
+    LaunchedEffect(physicsEngine, widgetObstacles) {
+        physicsEngine.rectObstacles = widgetObstacles.map {
+            RectObstacle(it.left - bubbleInsetPx, it.top, it.right - bubbleInsetPx, it.bottom)
+        }
+    }
+
+    // Bubbles burst out of the search button and fly back into it when dismissed.
+    val launchOrigin = remember {
+        searchObstacle?.takeIf { it.isActive }?.let { Offset(it.x - bubbleInsetPx - bubbleSizePx / 2f, it.y - bubbleSizePx / 2f) }
+    }
+    remember(physicsEngine, launchOrigin) { physicsEngine.spawnOrigin = launchOrigin?.let { it.x to it.y } }
+    val appear = remember(physicsEngine) { Animatable(if (launchOrigin != null) 0f else 1f) }
+    LaunchedEffect(physicsEngine) {
+        appear.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 220f))
+    }
+    var isExiting by remember { mutableStateOf(false) }
+    val exitProgress = remember { Animatable(0f) }
+    val exitStarts = remember { HashMap<String, Offset>() }
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(isExiting) {
+        if (!isExiting) return@LaunchedEffect
+        physicsEngine.bodies.forEach { exitStarts[it.app.id] = Offset(it.posX, it.posY) }
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        exitProgress.animateTo(1f, tween(340, easing = FastOutSlowInEasing))
+        onDismiss()
+    }
+    val motion = BubbleMotion(appear, exitProgress, exitStarts, launchOrigin)
+
+    fun syncObstacle() {
+        val o = searchObstacle
+        if (o != null && o.isActive) {
+            physicsEngine.updateObstacle(o.x, o.y, o.radius, o.vx, o.vy)
         } else {
             physicsEngine.clearObstacle()
         }
@@ -135,22 +159,30 @@ fun MultiAppBubbleContainer(
         }
     }
 
+    var frameTick by remember { mutableStateOf(0L) }
+
     // Unified 60/120fps physics simulation loop (pauses when activity is in background)
     LaunchedEffect(physicsEngine, isResumed) {
         if (!isResumed) return@LaunchedEffect
         var lastFrame = 0L
         while (isActive && isResumed) {
-            if (physicsEngine.isSettled) {
+            // At rest with nothing that could push the bubbles: stop stepping and redrawing every
+            // frame (saves battery) and just check back a few times a second.
+            val o = searchObstacle
+            val obstacleMoving = o != null && o.isActive && (o.vx != 0f || o.vy != 0f)
+            if (physicsEngine.isSettled && !isExiting && !obstacleMoving) {
                 lastFrame = 0L
                 delay(60.milliseconds)
                 continue
             }
             withFrameNanos { now ->
-                if (lastFrame != 0L) {
+                if (lastFrame != 0L && !isExiting) {
                     val dt = (now - lastFrame) / 1_000_000_000f
+                    syncObstacle()
                     physicsEngine.update(dt)
                 }
                 lastFrame = now
+                frameTick = now
             }
         }
     }
@@ -162,7 +194,7 @@ fun MultiAppBubbleContainer(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) {
-                onDismiss()
+                isExiting = true
             }
             .onGloballyPositioned { coords ->
                 val w = coords.size.width.toFloat()
@@ -190,8 +222,10 @@ fun MultiAppBubbleContainer(
                     body = body,
                     iconDrawable = iconDrawable,
                     isResumed = isResumed,
+                    frameTick = { frameTick },
                     physicsEngine = physicsEngine,
                     bubbleSizeDp = bubbleSizeDp,
+                    motion = motion,
                     onAppLaunch = onAppLaunch
                 )
             }
@@ -204,8 +238,10 @@ private fun PhysicalBubbleItem(
     body: BubbleBody,
     iconDrawable: Drawable?,
     isResumed: Boolean,
+    frameTick: () -> Long,
     physicsEngine: MultiBubblePhysicsEngine,
     bubbleSizeDp: Dp,
+    motion: BubbleMotion,
     onAppLaunch: (AppEntity) -> Unit,
 ) {
     val isMonochrome = LocalIsMonochromeTheme.current
@@ -213,31 +249,23 @@ private fun PhysicalBubbleItem(
         iconDrawable?.let { drawableToBitmap(it, isMonochrome) }
     }
 
-    // Gentle organic breathing pulse per bubble (pauses when activity is in background)
-    val pulseScale = remember { Animatable(1f) }
-    LaunchedEffect(body.seedIndex, isResumed) {
-        if (isResumed) {
-            pulseScale.animateTo(
-                targetValue = 1.05f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(1200 + (body.seedIndex * 150), easing = FastOutSlowInEasing),
-                    repeatMode = RepeatMode.Reverse
-                )
-            )
-        } else {
-            pulseScale.snapTo(1f)
-        }
-    }
-
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .graphicsLayer {
-                // Reading body.posX & body.posY directly inside graphicsLayer avoids recomposition!
-                translationX = body.posX
-                translationY = body.posY
-                scaleX = pulseScale.value
-                scaleY = pulseScale.value
+                // Observe frameTick and read body.posX & body.posY directly inside graphicsLayer to avoid recomposition!
+                frameTick()
+                val e = motion.exit.value
+                // Stagger the entrance a little per bubble so they don't all land at once.
+                val a = (motion.appear.value * (1f + body.seedIndex * 0.04f)).coerceAtMost(1.2f)
+                val start = motion.exitStarts[body.app.id] ?: Offset(body.posX, body.posY)
+                val target = motion.origin ?: start
+                val scale = (0.25f + 0.75f * a) * (1f - 0.8f * e)
+                translationX = if (e > 0f) start.x + (target.x - start.x) * e else body.posX
+                translationY = if (e > 0f) start.y + (target.y - start.y) * e else body.posY
+                scaleX = scale
+                scaleY = scale
+                alpha = (a * 1.6f).coerceAtMost(1f) * (1f - e)
             }
             .size(bubbleSizeDp + 36.dp)
             .semantics {
@@ -306,28 +334,13 @@ private fun PhysicalBubbleItem(
             }
         }
 
-        val bubbleBackgroundBrush = remember(accentColor, logoColor) {
-            val middleBlend = Color(
-                red = (logoColor.red * 0.45f + accentColor.red * 0.55f),
-                green = (logoColor.green * 0.45f + accentColor.green * 0.55f),
-                blue = (logoColor.blue * 0.45f + accentColor.blue * 0.55f),
-                alpha = 0.94f
-            )
-            Brush.radialGradient(
-                colors = listOf(
-                    logoColor.copy(alpha = 0.90f),
-                    middleBlend,
-                    accentColor.copy(alpha = 0.98f)
-                )
-            )
-        }
-
-        val bubbleBorderBrush = remember(accentColor, logoColor) {
-            Brush.linearGradient(
-                listOf(
-                    accentColor.copy(alpha = 0.95f),
-                    logoColor.copy(alpha = 0.85f)
-                )
+        // Flat disc tinted by the app's own icon color, so each bubble reads as its app.
+        val bubbleFillColor = remember(accentColor, logoColor) {
+            Color(
+                red = logoColor.red * 0.45f + accentColor.red * 0.55f,
+                green = logoColor.green * 0.45f + accentColor.green * 0.55f,
+                blue = logoColor.blue * 0.45f + accentColor.blue * 0.55f,
+                alpha = 1f
             )
         }
 
@@ -335,21 +348,8 @@ private fun PhysicalBubbleItem(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(bubbleSizeDp)
-                .shadow(
-                    elevation = 14.dp,
-                    shape = CircleShape,
-                    ambientColor = logoColor.copy(alpha = 0.5f),
-                    spotColor = accentColor
-                )
-                .background(
-                    brush = bubbleBackgroundBrush,
-                    shape = CircleShape
-                )
-                .border(
-                    width = 2.dp,
-                    brush = bubbleBorderBrush,
-                    shape = CircleShape
-                )
+                .background(bubbleFillColor, CircleShape)
+                .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
         ) {
             if (appBitmap != null && !appBitmap.isRecycled) {
                 Image(
@@ -362,8 +362,8 @@ private fun PhysicalBubbleItem(
             } else {
                 Text(
                     text = body.app.title.take(1).uppercase(),
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
+                    color = bestOnColor(bubbleFillColor),
+                    fontWeight = FontWeight.Medium,
                     fontSize = 24.sp
                 )
             }
@@ -374,18 +374,25 @@ private fun PhysicalBubbleItem(
         Box(
             modifier = Modifier
                 .offset(y = (-2).dp)
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f), CircleShape)
-                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), CircleShape)
-                .padding(horizontal = 8.dp, vertical = 2.dp)
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f), CircleShape)
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
         ) {
             Text(
                 text = body.app.title,
-                color = DarkOnBackground,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
                 maxLines = 1
             )
         }
     }
 }
+
+/** Shared entrance/exit animation state for the bubbles in one container. */
+private class BubbleMotion(
+    val appear: Animatable<Float, *>,
+    val exit: Animatable<Float, *>,
+    val exitStarts: Map<String, Offset>,
+    val origin: Offset?
+)

@@ -1,5 +1,7 @@
 package com.sushanth.poplauncher.home
 
+import com.sushanth.poplauncher.ui.BubbleButton
+import com.sushanth.poplauncher.ui.AmbientBubbles
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -84,6 +86,7 @@ fun OnboardingSearchSetupOverlay(
             .navigationBarsPadding(),
         contentAlignment = Alignment.Center
     ) {
+        AmbientBubbles(Modifier.matchParentSize(), animate = false)
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
@@ -96,58 +99,32 @@ fun OnboardingSearchSetupOverlay(
                 MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
             )
         ) {
+          // The options scroll; the button stays pinned at the bottom of the card.
+          Column(modifier = Modifier.padding(20.dp)) {
             Column(
                 modifier = Modifier
-                    .padding(20.dp)
+                    .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Header Icon & Title
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Search,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-
-                    Column {
-                        Text(
-                            text = "Search Setup",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Choose search sources & permissions",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                Text(
+                    text = "Search setup",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Medium
+                )
 
                 Text(
-                    text = "Select what you want to search. Permission will be requested ONLY for the features you keep turned ON.",
+                    text = "Choose what search can look through. Only the sources you keep on will ask for permission.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 // 1. Installed Apps (ON by default)
                 OnboardingProviderRow(
-                    title = "Installed Apps",
-                    permissionExplanation = "Required for launcher. No runtime permission dialog required.",
+                    title = "Installed apps",
+                    permissionExplanation = "Always on. No permission needed.",
                     checked = selectedProviders.contains(SearchType.APP),
                     enabled = false, // Always ON
                     onCheckedChange = {}
@@ -158,15 +135,17 @@ fun OnboardingSearchSetupOverlay(
                 // 2. People & Contacts
                 OnboardingProviderRow(
                     title = "People & Contacts",
-                    permissionExplanation = "Requires READ_CONTACTS permission to search contact names & phone numbers locally on device.",
+                    permissionExplanation = "Needs contacts permission. Names and numbers are searched on your phone and never uploaded.",
                     checked = selectedProviders.contains(SearchType.PERSON),
                     onCheckedChange = { toggleProvider(SearchType.PERSON, it) }
                 )
 
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
                 // 3. Conversation Shortcuts
                 OnboardingProviderRow(
-                    title = "Conversation Shortcuts",
-                    permissionExplanation = "Searches launcher shortcuts (WhatsApp, Telegram, etc.). No special permission required.",
+                    title = "Conversation shortcuts",
+                    permissionExplanation = "Chats from WhatsApp, Telegram, Signal and more. No permission needed.",
                     checked = selectedProviders.contains(SearchType.CONVERSATION),
                     onCheckedChange = { toggleProvider(SearchType.CONVERSATION, it) }
                 )
@@ -176,7 +155,7 @@ fun OnboardingSearchSetupOverlay(
                 // 4. Files & Documents
                 OnboardingProviderRow(
                     title = "Files & Documents",
-                    permissionExplanation = "Searches documents and media files locally.",
+                    permissionExplanation = "Searches documents and media files locally",
                     checked = selectedProviders.contains(SearchType.FILE),
                     onCheckedChange = { toggleProvider(SearchType.FILE, it) }
                 )
@@ -186,7 +165,7 @@ fun OnboardingSearchSetupOverlay(
                 // 5. Photos & Videos
                 OnboardingProviderRow(
                     title = "Photos & Videos",
-                    permissionExplanation = "Requires Media / Photos permission to search photos and videos locally.",
+                    permissionExplanation = "Needs photos permission. Searched on your phone.",
                     checked = selectedProviders.contains(SearchType.MEDIA),
                     onCheckedChange = { toggleProvider(SearchType.MEDIA, it) }
                 )
@@ -196,44 +175,28 @@ fun OnboardingSearchSetupOverlay(
                 // 6. AI Overview
                 OnboardingProviderRow(
                     title = "AI Overview",
-                    permissionExplanation = "Generates AI summaries when local search has no matches.",
+                    permissionExplanation = "Sends your search text to DuckDuckGo, Wikipedia or Gemini (with your key) for a summary. Nothing else is shared.",
                     checked = selectedProviders.contains(SearchType.GOOGLE_OVERVIEW),
                     onCheckedChange = { toggleProvider(SearchType.GOOGLE_OVERVIEW, it) }
                 )
+            }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
-                Button(
+                BubbleButton(
+                    text = "Save and continue",
                     onClick = {
                         // 1. Save selected search preferences
                         settingsRepository.setEnabledProviders(selectedProviders)
-                        // 2. Request permissions ONLY for selected options
+                        // 2. Request permissions only for selected options
                         mainActivity?.requestPermissionsForProviders(selectedProviders)
                         // 3. Mark onboarding search setup completed
                         settingsRepository.setCompletedOnboarding(completed = true)
                         onComplete()
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Security,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = "Save & Request Permissions",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
+                    modifier = Modifier.fillMaxWidth()
+                )
+          }
         }
     }
 }
@@ -263,7 +226,7 @@ private fun OnboardingProviderRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Medium
             )
             Text(
                 text = permissionExplanation,
@@ -275,6 +238,20 @@ private fun OnboardingProviderRow(
 
         Spacer(modifier = Modifier.width(12.dp))
 
+        if (!enabled && checked) {
+            // Required source: say so instead of showing a greyed-out switch that looks off.
+            Text(
+                "Always on",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            )
+            return@Row
+        }
         Switch(
             checked = checked,
             enabled = enabled,

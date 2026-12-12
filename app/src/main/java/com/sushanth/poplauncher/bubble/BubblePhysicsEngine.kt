@@ -60,6 +60,18 @@ class BubblePhysicsEngine(
         this.obstacleRadius = 0f
     }
 
+    /** Solid rectangles (home widgets) the bubble bounces off. */
+    var rectObstacles: List<RectObstacle> = emptyList()
+
+    /** Bubble radius in px, used for rectangle collisions. */
+    var bubbleRadiusPx: Float = 100f
+
+    /**
+     * Where the bubble is launched from (top-left, px), e.g. the search button.
+     * When set before the first bounds update, the bubble flies out upward from here.
+     */
+    var spawnOrigin: Pair<Float, Float>? = null
+
     // Base speed in dp/sec scaled by BubbleSpeed multiplier
     private val speedMultiplier: Float
         get() = 170f * config.speed.speedMultiplier
@@ -80,7 +92,8 @@ class BubblePhysicsEngine(
         this.maxBoundY = safeMaxY
 
         if (!isInitialized && safeMaxX > safeMinX && safeMaxY > safeMinY) {
-            spawnAtRandom()
+            val origin = spawnOrigin
+            if (origin != null) launchFrom(origin.first, origin.second) else spawnAtRandom()
         } else {
             // Keep existing position clamped within new bounds
             posX = posX.coerceIn(minBoundX, maxBoundX)
@@ -102,6 +115,31 @@ class BubblePhysicsEngine(
         isInitialized = true
         isUserInteracting = false
         idleElapsedSeconds = config.idleDelayMs / 1000f
+    }
+
+    /** Starts the bubble at a point and sends it flying in a random upward direction. */
+    fun launchFrom(x: Float, y: Float) {
+        if (maxBoundX <= minBoundX || maxBoundY <= minBoundY) return
+        posX = x.coerceIn(minBoundX, maxBoundX)
+        posY = y.coerceIn(minBoundY, maxBoundY)
+        // Between straight up-left and up-right (-150..-30 degrees).
+        val angle = Math.toRadians(-150.0 + Random.nextDouble() * 120.0).toFloat()
+        val speed = speedMultiplier * (2.2f + Random.nextFloat() * 0.8f)
+        velX = cos(angle) * speed
+        velY = sin(angle) * speed
+        isInitialized = true
+        isUserInteracting = false
+        idleElapsedSeconds = config.idleDelayMs / 1000f
+    }
+
+    private fun collideWithRects() {
+        if (rectObstacles.isEmpty()) return
+        val r = bubbleRadiusPx
+        val hit = collideCircleWithRects(posX + r, posY + r, r, velX, velY, rectObstacles, config.edgeBounce) ?: return
+        posX = hit[0] - r
+        posY = hit[1] - r
+        velX = hit[2]
+        velY = hit[3]
     }
 
     fun setInteracting(interacting: Boolean) {
@@ -136,6 +174,7 @@ class BubblePhysicsEngine(
 
         posX = targetX.coerceIn(minBoundX, maxBoundX)
         posY = targetY.coerceIn(minBoundY, maxBoundY)
+        collideWithRects()
     }
 
     fun releaseDrag(flingVx: Float, flingVy: Float) {
@@ -245,6 +284,8 @@ class BubblePhysicsEngine(
                 }
             }
         }
+
+        collideWithRects()
 
         // Collision detection with bounds & restitution bouncing
         val bounce = config.edgeBounce

@@ -1,5 +1,10 @@
 package com.sushanth.poplauncher.ui.theme
 
+import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.sushanth.poplauncher.ui.HapticIndication
+import com.sushanth.poplauncher.ui.TrackingHapticFeedback
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -76,7 +81,7 @@ fun PopLauncherTheme(
 ) {
     val colorScheme = remember(palette, darkTheme) {
         val baseScheme = if (darkTheme) PopLauncherDarkColorScheme else PopLauncherLightColorScheme
-        when {
+        val paletteScheme = when {
             palette.isMonochrome -> {
                 val monoPrimary = if (darkTheme) Color(0xFFEEEEEE) else Color(0xFF1E1E1E)
                 val monoOnPrimary = if (darkTheme) Color(0xFF121212) else Color(0xFFFFFFFF)
@@ -128,6 +133,17 @@ fun PopLauncherTheme(
             }
             else -> baseScheme
         }
+        // The accent is also used as text ("Select all", "Not now", links). Keep it readable
+        // (WCAG AA, 4.5:1) on the lightest surface it sits on, and pick text that reads on it.
+        val towards = if (darkTheme) Color.White else Color.Black
+        val readablePrimary = readableOn(paletteScheme.primary, paletteScheme.surfaceVariant, towards)
+        val readableSecondary = readableOn(paletteScheme.secondary, paletteScheme.surfaceVariant, towards)
+        paletteScheme.copy(
+            primary = readablePrimary,
+            onPrimary = if (readablePrimary == paletteScheme.primary) paletteScheme.onPrimary else bestOnColor(readablePrimary),
+            secondary = readableSecondary,
+            onSecondary = if (readableSecondary == paletteScheme.secondary) paletteScheme.onSecondary else bestOnColor(readableSecondary)
+        )
     }
 
     CompositionLocalProvider(
@@ -135,8 +151,20 @@ fun PopLauncherTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = PopLauncherTypography,
-            content = content
-        )
+            typography = PopLauncherTypography
+        ) {
+            // Light tick on every standard tap, never doubled with a control's own haptic.
+            val platformHaptics = LocalHapticFeedback.current
+            val haptics = remember(platformHaptics) { TrackingHapticFeedback(platformHaptics) }
+            val ripple = LocalIndication.current
+            val indication = remember(ripple, haptics) {
+                (ripple as? IndicationNodeFactory)?.let { HapticIndication(it, haptics) } ?: ripple
+            }
+            CompositionLocalProvider(
+                LocalHapticFeedback provides haptics,
+                LocalIndication provides indication,
+                content = content
+            )
+        }
     }
 }

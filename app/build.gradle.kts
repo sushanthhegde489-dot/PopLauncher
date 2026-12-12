@@ -11,8 +11,8 @@ android {
         applicationId = "com.sushanth.poplauncher"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "0.1.6"
+        versionCode = 22
+        versionName = "0.2.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

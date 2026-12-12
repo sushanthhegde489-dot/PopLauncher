@@ -221,5 +221,131 @@ This document details all bugs fixed, performance and battery optimizations appl
 - **Issue**: Long-pressing the search button launched the full standalone AI app activity instead of summoning the assistant ("Ok Google") dictation & text prompt sheet.
 - **Fix**: Updated `launchAiAssistant()` in [`HomeScreen.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/home/HomeScreen.kt) under `AiLaunchMode.VOICE_DICTATION` to invoke `Intent(Intent.ACTION_ASSIST)` and `Intent(Intent.ACTION_VOICE_COMMAND)`, cleanly triggering the system assistant voice and text prompt overlay.
 
+---
+
+## 14. Settings In-App Search, System Settings Showcase, Widget Screen Blur, App Search Actions & Drag Physics
+
+### 1. In-App Settings Search & Dynamic Section Filtering
+- **Issue**: Navigating the extensive settings screen to locate specific preferences required manual scrolling across 8 distinct configuration sections.
+- **Fix**: Added a persistent, debounced search bar inside [`SettingsTopBar`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/settings/SettingsScreen.kt) with an instant clear button. Implemented flexible, punctuation- and hyphen-insensitive matching (`matchesSearch`) dynamically filtering all 8 settings sections (Appearance, Wallpaper, Home Screen, Gestures, Launcher Defaults, App Interaction & Groups, Search, Privacy & Diagnostics). Added a polished "No settings match" empty state with search icon and query display when no settings match the filter.
+
+### 2. Comprehensive System Settings Indexing & Showcase
+- **Issue**: System settings shortcuts were limited to basic network and battery toggles, lacked visual distinction from generic shortcuts, and lacked dedicated search category filtering.
+- **Fix**:
+  - Expanded [`SettingsShortcutSearchProvider.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/data/indexing/SettingsShortcutSearchProvider.kt) with 22+ direct-intent Android settings actions: Accessibility, NFC & Payments, Cast & Mirroring, VPN, Accounts & Sync, Data Usage, Do Not Disturb, Default Apps, Default Home App, Night Light, Emergency SOS, Wi-Fi, Bluetooth, Battery, Display, Sound, Storage, Apps, Notifications, Security, Privacy, and Location.
+  - Added `SearchResultCategory.SETTINGS` ("Settings") category filter chip in `SearchCategoriesBar` in [`SearchResultsList.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/search/SearchResultsList.kt).
+  - Added a dedicated "System Settings" section header with count and `Icons.Outlined.Settings` in [`SearchResultsList.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/search/SearchResultsList.kt).
+  - Added contextual Material icons (`getSystemSettingIcon`) and a subtle "System" pill badge next to each system setting result in [`SearchResultItem.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/search/SearchResultItem.kt).
+
+### 3. Native Window Background Blur on Empty Widget Screen
+- **Issue**: When no widgets were placed on the dedicated widget page (Page 1), the screen displayed a flat empty state without depth or wallpaper immersion.
+- **Fix**: In [`WidgetPageView.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/widgets/WidgetPageView.kt), implemented dynamic native window background blur on Android 12+ (API 31+) using `activity.window.setBackgroundBlurRadius(60)` via `DisposableEffect(isEmpty)`, automatically clearing blur on page change or disposal. Added a translucent frosted backdrop scrim (`alpha = 0.55f`) with an elevated glass card highlighting widget setup actions.
+
+### 4. Themed Long-Press App Action Dialog in Search Results
+- **Issue**: Long-pressing an app search result had no effect, preventing quick app management without opening the app or navigating to system settings.
+- **Fix**: In [`SearchResultItem.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/search/SearchResultItem.kt), wrapped standard rows in `Modifier.combinedClickable(onClick, onLongClick)` to summon `AppActionDialog` on long-press. The dialog dynamically extracts the dominant logo color from the app icon using `IconUtils.extractDominantColor()` to tint headers, icon containers, and button accents. Provides three direct actions: App Info (`Settings.ACTION_APPLICATION_DETAILS_SETTINGS`), Clear Cache (navigating directly to the app's internal storage settings), and Uninstall (`Intent.ACTION_DELETE`).
+
+### 5. Smooth Drag Physics for Maze Challenge & Multi-App Bubbles
+- **Issue**:
+  - In the friction maze challenge, dragging off-path caused abrupt resets to start, frustrating users on minor touch jitter.
+  - In app group bubbles, dragged bubbles had zero dynamic velocity, lacked collision momentum transfer to neighboring bubbles, and felt stiff when flicked.
+- **Fix**:
+  - Re-architected [`MazeChallengeOverlay.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/bubble/MazeChallengeOverlay.kt) with continuous polyline projection (`projectOntoPath`), smooth rail following, and elastic corridor clamping. Wall collisions trigger subtle haptic pulses without resetting progress, and reaching the destination target smoothly awards win completion.
+  - In [`MultiBubblePhysicsEngine.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/bubble/MultiBubblePhysicsEngine.kt), updated `updateDrag` to track real-time velocity using exponential smoothing, and updated `resolvePairCollisions` to impart momentum and separation impulses onto nearby bubbles when dragged into them. Smoothed fling velocity release scaling in `releaseDrag`.
+
+---
+
+## 15. Comprehensive Codebase Audit: Widgets, Permissions, Privacy/Friction, Physics & UX Fixes
+
+### 1. Widget Permissions, Cross-Profile Binding, Optional Config & Reconfiguration
+- **Files**: [`MainActivity.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/MainActivity.kt), [`WidgetManager.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/widgets/WidgetManager.kt), [`WidgetPageView.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/widgets/WidgetPageView.kt), [`HomeScreen.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/home/HomeScreen.kt)
+- **Fixes**:
+  - **Unexported Widget Configure Activities (Android 12+)**: Updated `proceedAfterWidgetBound()` and `reconfigureWidget()` in [`MainActivity.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/MainActivity.kt) to launch widget configuration screens via `LauncherAppWidgetHost.startAppWidgetConfigureActivityForResult(...)` with Android 14+ background activity start allowance (`ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED`), preventing `SecurityException` on third-party widgets with `android:exported="false"`.
+  - **Cross-Profile (Work/Clone) Widget Binding**: Passed `info.profile` to `appWidgetManager.bindAppWidgetIdIfAllowed(allocatedId, info.profile, info.provider, null)` and included `AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE` in `ACTION_APPWIDGET_BIND` intents.
+  - **Optional Widget Configuration (`WIDGET_FEATURE_CONFIGURATION_OPTIONAL`)**: Updated `handleWidgetConfigurationResult()` in [`MainActivity.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/MainActivity.kt) so Android 12+ widgets with optional configuration are still added if the user backs out of the initial configuration screen.
+  - **Reconfigurable Widgets (`WIDGET_FEATURE_RECONFIGURABLE`)**: Added `"Configure Widget"` to `WidgetOptionsDialog` in [`WidgetPageView.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/widgets/WidgetPageView.kt) when a placed widget supports reconfiguration.
+  - **Accurate Initial Widget Sizing & Orphan Layout Pruning**: Added `computeInitialSpan(info)` in [`WidgetManager.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/widgets/WidgetManager.kt) using `targetCellWidth`/`targetCellHeight` (API 31+) and dp dimension formulas instead of hardcoding `8x4`, and pruned orphaned `android:<id>` entries from `widgetLayouts` on startup.
+  - **Shortcut Pinning (`ACTION_CONFIRM_PIN_SHORTCUT`)**: Implemented `LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT` handling in `MainActivity.handlePinItemRequest()` to accept pinned shortcuts from external apps and immediately refresh search results.
+  - **Widget Page Blur Isolation**: Scoped `window.setBackgroundBlurRadius(60)` in [`WidgetPageView.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/widgets/WidgetPageView.kt) to `isEmpty && isCurrentPage` so pre-composition by `HorizontalPager` never blurs Home Screen Page 0.
+
+### 2. Runtime Permission Accuracy & Lifecycle Synchronization
+- **Files**: [`MainActivity.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/MainActivity.kt), [`SettingsRepository.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/data/repository/SettingsRepository.kt), [`MonochromeTileService.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/tiles/MonochromeTileService.kt), [`WallpaperTileService.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/tiles/WallpaperTileService.kt)
+- **Fixes**:
+  - **Photos & Videos Permission Scoping**: Removed `Manifest.permission.READ_MEDIA_AUDIO` from `getMissingPermissionsForProvider(SearchType.MEDIA)` so enabling "Photos & Videos" only requests `READ_MEDIA_IMAGES` and `READ_MEDIA_VIDEO` (while `SearchType.FILE` still requests audio/media permissions as needed).
+  - **Immediate Search Refresh on Permission Grant**: Updated `permissionLauncher` callback and `onResume()` in [`MainActivity.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/MainActivity.kt) to track `FileAccessState`, `MediaAccessState`, and `READ_CONTACTS` changes and call both `searchRepository.triggerReindex()` and `searchRepository.refreshCurrentQuery()`.
+  - **Quick Settings Tile & Activity Real-Time Sync**: Added a strong `SharedPreferences.OnSharedPreferenceChangeListener` and `reload()` method in [`SettingsRepository.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/data/repository/SettingsRepository.kt) and invoked `reload()` in [`MonochromeTileService.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/tiles/MonochromeTileService.kt) and [`WallpaperTileService.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/tiles/WallpaperTileService.kt) so tile toggles and in-app settings stay in sync immediately.
+
+### 3. Contact Conversations & Friction Isolation to Search Bar Only
+- **Files**: [`HomeScreen.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/home/HomeScreen.kt), [`ContactSearchProvider.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/data/indexing/ContactSearchProvider.kt), [`ConversationSearchProvider.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/data/indexing/ConversationSearchProvider.kt), [`DeepAppSearchProvider.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/data/indexing/DeepAppSearchProvider.kt), [`WebOverviewProvider.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/data/indexing/WebOverviewProvider.kt)
+- **Fixes**:
+  - **Show Friction App Conversations in Contacts**: Updated [`ContactSearchProvider.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/data/indexing/ContactSearchProvider.kt) and [`ConversationSearchProvider.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/data/indexing/ConversationSearchProvider.kt) to only exclude `hiddenAppPackages` and NOT `frictionAppPackages`. Contact cards now display direct messaging actions (WhatsApp, WhatsApp Business, Telegram, Signal, SMS) even if the underlying messaging app is configured as a friction app.
+  - **Direct Launch Everywhere Outside Search Bar**: Friction challenges (maze & bubble) are now strictly reserved for searching or submitting the app in the search bar. In [`HomeScreen.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/home/HomeScreen.kt), launching an app from Home Screen gestures (`GestureActionType.OPEN_APP`), custom widgets (`ActionType.OPEN_APP`), custom App Groups, or Hidden Apps multi-bubble overlays directly launches the app without friction.
+  - **WhatsApp Business & Signal Contact Chats**: Added WhatsApp Business (`com.whatsapp.w4b`) and Signal (`org.thoughtcrime.securesms`) contact chat generation in [`ConversationSearchProvider.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/data/indexing/ConversationSearchProvider.kt) for full parity with `ConversationProvider.kt` and `ConversationAppsScreen.kt`.
+  - **Gemini Model Upgrade & Header Auth**: Updated [`WebOverviewProvider.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/data/indexing/WebOverviewProvider.kt) from retired `gemini-1.5-flash` to `gemini-2.5-flash` (with `gemini-2.0-flash` fallback) and passed the API key exclusively via the `x-goog-api-key` HTTP header rather than URL query parameters.
+
+### 4. Light Mode Contrast, Multi-Bubble Physics Loop, Settings UX & Backup Rules
+- **Files**: [`FloatingAppBubble.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/bubble/FloatingAppBubble.kt), [`MultiAppBubbleContainer.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/bubble/MultiAppBubbleContainer.kt), [`MultiBubblePhysicsEngine.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/bubble/MultiBubblePhysicsEngine.kt), [`SettingsScreen.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/settings/SettingsScreen.kt), [`OnboardingSearchSetupOverlay.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/home/OnboardingSearchSetupOverlay.kt), [`backup_rules.xml`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/res/xml/backup_rules.xml), [`data_extraction_rules.xml`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/res/xml/data_extraction_rules.xml)
+- **Fixes**:
+  - **Light Mode Bubble Label Contrast**: Replaced hardcoded white `DarkOnBackground` text on `primaryContainer` label pills in [`FloatingAppBubble.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/bubble/FloatingAppBubble.kt) and [`MultiAppBubbleContainer.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/bubble/MultiAppBubbleContainer.kt) with `MaterialTheme.colorScheme.onPrimaryContainer`.
+  - **Continuous Multi-Bubble Physics & Frame Invalidation**: Fixed zero-velocity recovery in `BubbleBehavior.CONTINUOUS` inside [`MultiBubblePhysicsEngine.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/bubble/MultiBubblePhysicsEngine.kt) and added frame-driven `frameTick` observation in `PhysicalBubbleItem`'s `graphicsLayer` in [`MultiAppBubbleContainer.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/bubble/MultiAppBubbleContainer.kt) without prematurely freezing the physics loop.
+  - **Gesture & Settings Search Improvements**: Enabled `GestureActionType.OPEN_SETTINGS` ("Open Launcher Settings") in `GestureActionPickerDialog` and added `"AI Assistant"`, `"Dictation"`, `"Voice dictation"`, and `"Long-press Search"` keywords to `showSearchSection` in [`SettingsScreen.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/settings/SettingsScreen.kt).
+  - **Backup Rules**: Excluded host-specific `pop_launcher_widgets_v2.xml` from [`backup_rules.xml`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/res/xml/backup_rules.xml) and [`data_extraction_rules.xml`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/res/xml/data_extraction_rules.xml) so invalid `appWidgetId`s are not restored across devices.
+
+---
+
+## 16. Search Shadow All-Around, Settings Explanations, AI App Filtering & Digital Assistant Integration
+
+### 1. 360° Omnidirectional All-Around Search Shadow
+- **Files**: [`HomeScreen.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/home/HomeScreen.kt), [`SearchField.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/search/SearchField.kt)
+- **Fixes**:
+  - Replaced bottom-only directional RenderNode spot shadows on the floating search button with balanced `ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)` and `spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)`.
+  - Added a 360° radial gradient halo glow (`drawBehind` with `Brush.radialGradient` extending 8dp past the button boundaries) for a luminous, uniform all-around halo effect on the floating search button.
+  - Added omnidirectional ambient + spot shadow (`.shadow(10.dp, CircleShape, ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))`) to the main search pill in `SearchField.kt`.
+
+### 2. Comprehensive Explanations Throughout Settings
+- **File**: [`SettingsScreen.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/settings/SettingsScreen.kt)
+- **Fixes**:
+  - Added subtitle support to `SegmentedPreference` composables.
+  - Provided clear, user-facing explanations for every setting option across all 8 preference sections:
+    - **Animation level**: *"Controls physics springiness, transition speed, and home screen motion effects."*
+    - **Wallpaper dimming**: *"Dim background wallpaper to enhance text and bubble readability."*
+    - **Preset color palettes**: *"Pick a curated color theme for bubbles, gestures, and active accents."*
+    - **Bubble speed**: *"Adjust how quickly floating bubbles drift, repel, and respond to motion."*
+    - **Bubble behavior**: *"Select physics mode: Floating, Bouncing, Magnetic, or Orbital dynamics."*
+    - **Press depth**: *"Set how long to hold or press down on a bubble before popping."*
+
+### 3. Filter Out Uninstalled AI Apps from Long-Press Assistant Picker
+- **File**: [`SettingsScreen.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/settings/SettingsScreen.kt)
+- **Fixes**:
+  - Dynamically filtered the list of AI assistant options (`allAiOptions.filter { (pkg, _, _) -> pkg.isEmpty() || apps.any { it.matchesIdentifier(pkg) } }`).
+  - Uninstalled third-party AI apps (such as ChatGPT, Claude, Perplexity, or Copilot when not present on device) are hidden from the picker dialog, preventing clutter and unlaunchable options.
+
+### 4. System Digital Assistant / Quick Search Integration
+- **Files**: [`GestureConfig.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/data/model/GestureConfig.kt), [`HomeScreen.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/home/HomeScreen.kt), [`SettingsScreen.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/settings/SettingsScreen.kt), [`SearchAndUxFeaturesTest.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/test/java/com/sushanth/poplauncher/SearchAndUxFeaturesTest.kt)
+- **Fixes**:
+  - Added `GestureActionType.OPEN_DIGITAL_ASSISTANT("Open Digital Assistant")` to gesture configuration options with descriptive title and subtitle in `GestureActionPickerDialog`.
+  - Added `launchDigitalAssistant(context)` helper in [`HomeScreen.kt`](file:///home/sushanth/AndroidStudioProjects/PopLauncher/app/src/main/java/com/sushanth/poplauncher/home/HomeScreen.kt) which directly launches `Intent(Intent.ACTION_ASSIST)` (Google Assistant, system digital assistant overlay, or quick search with voice dictation & text prompts), with fallbacks to `Intent(Intent.ACTION_VOICE_COMMAND)` and `Intent(Intent.ACTION_WEB_SEARCH)`.
+  - Clarified the default option in the long-press search assistant dialog as `"System Digital Assistant / Quick Search"` (*"Launches system voice dictation, quick search & device actions"*).
+  - Added unit test validation in `SearchAndUxFeaturesTest.kt` verifying `OPEN_DIGITAL_ASSISTANT` availability and AI app filtering.
 
 
+
+---
+
+## 17. UX Audit Fixes (2026-10-31)
+- **Friction bypass closed**: search no longer shows shortcuts, chats or deep links of friction apps, which opened them without the bubble (`SearchRepository.kt`).
+- **App shortcuts vs chats**: plain app shortcuts (e.g. YouTube "Search") move from Conversations to Shortcuts & Actions as "YouTube shortcut", with the app icon (`ConversationSearchProvider.kt`, `SearchResultsList.kt`).
+- **Settings copy and layout**: "Pop challenge" (Hold 1s / 1.8s / 2.5s / Maze / Math), sentence case, plurals, aligned rows, named palette swatches.
+- **Sub-screens**: one shared header (`SubScreenTitleRow.kt`), plain row subtitles, Undo for friction bulk actions, Hidden apps returns to where it was opened.
+- **Home menu**: new "Wallpaper" entry; wallpaper picker de-duplicated.
+- **Type scale**: 12/14/16/20/24 sp (clock and math sum are hero sizes).
+- **Verification**: 103/103 unit tests; lint unchanged from baseline. Full report: `reports/ux-audit-2026-10-31-poplauncher.md`.
+
+---
+
+## 18. UI Polish, Accessibility & Copy (2026-10-31)
+- **Contrast**: the theme raises any palette's accent to WCAG AA 4.5:1 when it is used as text (`Theme.kt`, `readableOn` in `Color.kt`).
+- **Home button**: closes search, the menu and bubble lists, and returns to the first page (`MainActivity.kt`, `HomeScreen.kt`).
+- **Search**: opaque overlay, neutral result icons, "Web search" wording when AI Overview is off, section names match Settings; friction-app chats searchable again (shortcuts stay hidden).
+- **Copy**: sentence case for system-setting titles and remaining labels.
+- **Verification**: 103/103 unit tests; lint unchanged. Details in `reports/ux-audit-2026-10-31-poplauncher.md` (Round 2).

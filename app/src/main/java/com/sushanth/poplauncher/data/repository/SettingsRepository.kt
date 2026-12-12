@@ -2,6 +2,8 @@ package com.sushanth.poplauncher.data.repository
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.edit
 import com.sushanth.poplauncher.data.model.AiLaunchMode
 import com.sushanth.poplauncher.data.model.AiOverviewHistoryItem
@@ -28,8 +30,40 @@ class SettingsRepository(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    // The Gemini API key and AI overview history live in their own file, which is excluded from
+    // Android cloud backup and device transfer (see backup_rules.xml / data_extraction_rules.xml).
+    private val privatePrefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences(PRIVATE_PREFS_NAME, Context.MODE_PRIVATE)
+            .also { migrateToPrivatePrefs(it) }
+
     private val _settings = MutableStateFlow(loadSettings())
     val settings: StateFlow<LauncherSettings> = _settings.asStateFlow()
+
+    // Keep a strong reference because SharedPreferences stores listeners in a WeakHashMap
+    // Picks up writes made by other SettingsRepository instances (e.g. Quick Settings tiles).
+    // Writes from this instance already update _settings directly, so the reload is coalesced:
+    // a burst of writes costs one re-parse on the next main-loop pass, and StateFlow drops the
+    // emission when the reloaded value equals what the setter already published.
+    private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile private var reloadPending = false
+    private val reloadRunnable = Runnable {
+        reloadPending = false
+        _settings.value = loadSettings()
+    }
+    private val prefChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        if (!reloadPending) {
+            reloadPending = true
+            mainHandler.post(reloadRunnable)
+        }
+    }
+
+    init {
+        prefs.registerOnSharedPreferenceChangeListener(prefChangeListener)
+    }
+
+    fun reload() {
+        _settings.value = loadSettings()
+    }
 
     private fun loadSettings(): LauncherSettings {
         val frictionPackages = prefs.getStringSet(KEY_FRICTION_PACKAGES, null)?.toSet() ?: DEFAULT_DISTRACTING_PACKAGES
@@ -57,18 +91,20 @@ class SettingsRepository(context: Context) {
         val previousPaletteId = prefs.getString(KEY_PREVIOUS_THEME_PALETTE, ThemePalette.DEFAULT_MAROON.id)
             ?: ThemePalette.DEFAULT_MAROON.id
         val hasCompletedOnboarding = prefs.getBoolean(KEY_HAS_COMPLETED_ONBOARDING, false)
-        val geminiApiKey = prefs.getString(KEY_GEMINI_API_KEY, "") ?: ""
+        val geminiApiKey = privatePrefs.getString(KEY_GEMINI_API_KEY, "") ?: ""
         val showWallpaper = prefs.getBoolean(KEY_SHOW_WALLPAPER, false)
         val wallpaperDim = prefs.getFloat(KEY_WALLPAPER_DIM, 0.2f)
         val showClock = prefs.getBoolean(KEY_SHOW_CLOCK, true)
         val clock24Hour = prefs.getBoolean(KEY_CLOCK_24_HOUR, true)
         val showDate = prefs.getBoolean(KEY_SHOW_DATE, true)
+        val showClockMusicPlayer = prefs.getBoolean(KEY_SHOW_CLOCK_MUSIC, true)
+        val showClockVisualizer = prefs.getBoolean(KEY_SHOW_CLOCK_VISUALIZER, true)
         val searchAnimationEnabled = prefs.getBoolean(KEY_SEARCH_ANIMATION, true)
         val animationLevel = enumOrDefault(prefs.getString(KEY_ANIMATION_LEVEL, null), AnimationLevel.STANDARD)
         val hideStatusBar = prefs.getBoolean(KEY_HIDE_STATUS_BAR, false)
         val defaultAiPackage = prefs.getString(KEY_DEFAULT_AI_APP_PACKAGE, "") ?: ""
         val defaultAiMode = enumOrDefault(prefs.getString(KEY_DEFAULT_AI_MODE, null), AiLaunchMode.VOICE_DICTATION)
-        val aiOverviewHistory = parseAiOverviewHistory(prefs.getString(KEY_AI_OVERVIEW_HISTORY, null))
+        val aiOverviewHistory = parseAiOverviewHistory(privatePrefs.getString(KEY_AI_OVERVIEW_HISTORY, null))
 
         val gestureDoubleTap = GestureConfig.fromSerialized(
             prefs.getString(KEY_GESTURE_DOUBLE_TAP, null)
@@ -105,6 +141,8 @@ class SettingsRepository(context: Context) {
             showClock = showClock,
             clock24Hour = clock24Hour,
             showDate = showDate,
+            showClockMusicPlayer = showClockMusicPlayer,
+            showClockVisualizer = showClockVisualizer,
             searchAnimationEnabled = searchAnimationEnabled,
             animationLevel = animationLevel,
             hideStatusBarOnHomeScreen = hideStatusBar,
@@ -121,7 +159,7 @@ class SettingsRepository(context: Context) {
 
     fun setGeminiApiKey(key: String) {
         val trimmed = key.trim()
-        prefs.edit { putString(KEY_GEMINI_API_KEY, trimmed) }
+        privatePrefs.edit { putString(KEY_GEMINI_API_KEY, trimmed) }
         _settings.value = _settings.value.copy(geminiApiKey = trimmed)
     }
 
@@ -296,6 +334,16 @@ class SettingsRepository(context: Context) {
         _settings.value = _settings.value.copy(showDate = show)
     }
 
+    fun setShowClockMusicPlayer(show: Boolean) {
+        prefs.edit { putBoolean(KEY_SHOW_CLOCK_MUSIC, show) }
+        _settings.value = _settings.value.copy(showClockMusicPlayer = show)
+    }
+
+    fun setShowClockVisualizer(show: Boolean) {
+        prefs.edit { putBoolean(KEY_SHOW_CLOCK_VISUALIZER, show) }
+        _settings.value = _settings.value.copy(showClockVisualizer = show)
+    }
+
     fun setSearchAnimationEnabled(enabled: Boolean) {
         prefs.edit { putBoolean(KEY_SEARCH_ANIMATION, enabled) }
         _settings.value = _settings.value.copy(searchAnimationEnabled = enabled)
@@ -392,7 +440,7 @@ class SettingsRepository(context: Context) {
     }
 
     fun clearAiOverviewHistory() {
-        prefs.edit { remove(KEY_AI_OVERVIEW_HISTORY) }
+        privatePrefs.edit { remove(KEY_AI_OVERVIEW_HISTORY) }
         _settings.value = _settings.value.copy(aiOverviewHistory = emptyList())
     }
 
@@ -406,7 +454,7 @@ class SettingsRepository(context: Context) {
             }
             arr.put(obj)
         }
-        prefs.edit { putString(KEY_AI_OVERVIEW_HISTORY, arr.toString()) }
+        privatePrefs.edit { putString(KEY_AI_OVERVIEW_HISTORY, arr.toString()) }
     }
 
     private fun parseAiOverviewHistory(raw: String?): List<AiOverviewHistoryItem> {
@@ -432,8 +480,22 @@ class SettingsRepository(context: Context) {
         return BubbleConfig(speed = s.bubbleSpeed, behavior = s.bubbleBehavior, popDifficulty = s.popDifficulty)
     }
 
+    /** One-time move of the API key and AI history out of the backed-up settings file. */
+    private fun migrateToPrivatePrefs(target: SharedPreferences) {
+        val keys = listOf(KEY_GEMINI_API_KEY, KEY_AI_OVERVIEW_HISTORY)
+        if (keys.none { prefs.contains(it) }) return
+        target.edit {
+            keys.forEach { key ->
+                val value = prefs.getString(key, null)
+                if (value != null && !target.contains(key)) putString(key, value)
+            }
+        }
+        prefs.edit { keys.forEach { remove(it) } }
+    }
+
     companion object {
         private const val PREFS_NAME = "pop_launcher_prefs"
+        private const val PRIVATE_PREFS_NAME = "pop_launcher_private_prefs"
         private const val KEY_FRICTION_PACKAGES = "friction_packages"
         private const val KEY_HIDDEN_PACKAGES = "hidden_packages"
         private const val KEY_APP_GROUPS = "app_groups"
@@ -454,6 +516,8 @@ class SettingsRepository(context: Context) {
         private const val KEY_SHOW_CLOCK = "show_clock"
         private const val KEY_CLOCK_24_HOUR = "clock_24_hour"
         private const val KEY_SHOW_DATE = "show_date"
+        private const val KEY_SHOW_CLOCK_MUSIC = "show_clock_music_player"
+        private const val KEY_SHOW_CLOCK_VISUALIZER = "show_clock_visualizer"
         private const val KEY_SEARCH_ANIMATION = "search_animation"
         private const val KEY_ANIMATION_LEVEL = "animation_level"
         private const val KEY_HIDE_STATUS_BAR = "hide_status_bar_home"

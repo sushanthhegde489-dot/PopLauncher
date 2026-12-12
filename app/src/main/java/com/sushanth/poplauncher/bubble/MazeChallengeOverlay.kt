@@ -1,5 +1,6 @@
 package com.sushanth.poplauncher.bubble
 
+import com.sushanth.poplauncher.ui.bubbleFill
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -34,10 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -155,8 +153,7 @@ fun MazeChallengeOverlay(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = 96.dp)
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f), CircleShape)
-                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CircleShape)
+                .bubbleFill(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(50), strength = 0.8f)
                 .padding(horizontal = 18.dp, vertical = 7.dp)
         ) {
             Text(
@@ -196,30 +193,15 @@ fun MazeChallengeOverlay(
                     }
                     val radius = if (isNear) dotRadiusPx * 1.35f else dotRadiusPx
 
-                    drawCircle(
-                        color = dotColor,
-                        radius = radius,
-                        center = dot
-                    )
+                    // Each waypoint is a tiny bubble: soft fill, rim and a glint.
+                    drawCircle(color = dotColor.copy(alpha = dotColor.alpha * 0.35f), radius = radius * 1.6f, center = dot)
+                    drawCircle(color = dotColor, radius = radius * 1.6f, center = dot, style = Stroke(width = 1.2f * density.density))
                 }
 
-                // Minimalistic Finish Target
-                drawCircle(
-                    color = Color(0xFF4CAF50).copy(alpha = 0.25f),
-                    radius = iconRadiusPx * 1.15f,
-                    center = goalNode
-                )
-                drawCircle(
-                    color = Color(0xFF4CAF50),
-                    radius = iconRadiusPx * 0.75f,
-                    center = goalNode,
-                    style = Stroke(width = 2.5f)
-                )
-                drawCircle(
-                    color = Color(0xFF4CAF50),
-                    radius = dotRadiusPx * 1.5f,
-                    center = goalNode
-                )
+                // Finish: a big soap bubble waiting for the app.
+                val goalR = iconRadiusPx * 1.25f
+                drawCircle(color = primaryColor.copy(alpha = 0.18f), radius = goalR, center = goalNode)
+                drawCircle(color = primaryColor.copy(alpha = 0.8f), radius = goalR, center = goalNode, style = Stroke(width = 2f * density.density))
             }
 
             // Draggable App Icon
@@ -232,17 +214,8 @@ fun MazeChallengeOverlay(
                         )
                     }
                     .size(52.dp)
-                    .shadow(12.dp, CircleShape, spotColor = MaterialTheme.colorScheme.primary)
-                    .background(
-                        brush = Brush.radialGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.6f),
-                                MaterialTheme.colorScheme.primaryContainer
-                            )
-                        ),
-                        shape = CircleShape
-                    )
-                    .border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                    .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), CircleShape)
                     .semantics {
                         role = Role.Button
                         contentDescription = "Draggable token for ${app.title}. Follow the dots to complete."
@@ -266,37 +239,49 @@ fun MazeChallengeOverlay(
                                 val newY = animY.value + dragAmount.y
                                 val currentPos = Offset(newX, newY)
 
-                                // Check if touch is inside the dots corridor
-                                val distToPath = minDistanceToPath(currentPos, waypoints)
-                                val maxAllowedDist = (corridorWidthPx / 2f) - (iconRadiusPx * 0.35f)
+                                val projection = projectOntoPath(currentPos, waypoints)
+                                val maxAllowedDist = (corridorWidthPx / 2f) - (iconRadiusPx * 0.15f)
 
-                                if (distToPath <= maxAllowedDist) {
-                                    scope.launch {
-                                        animX.snapTo(newX)
-                                        animY.snapTo(newY)
-                                    }
-
-                                    // Check Goal Reach
-                                    val distToGoal = hypot(newX - goalNode.x, newY - goalNode.y)
-                                    if (distToGoal <= (iconRadiusPx * 1.2f)) {
-                                        isSuccess = true
-                                        triggerHeavyHaptic(vibrator)
-                                        onSuccess(app)
-                                    }
+                                // Smooth rail following with elastic boundary pull
+                                val clampedPos = if (projection.distance <= maxAllowedDist) {
+                                    currentPos
                                 } else {
-                                    // Off the dots path! Reset to Start
+                                    val pull = maxAllowedDist / projection.distance
+                                    Offset(
+                                        projection.closestPoint.x + (currentPos.x - projection.closestPoint.x) * pull,
+                                        projection.closestPoint.y + (currentPos.y - projection.closestPoint.y) * pull
+                                    )
+                                }
+
+                                scope.launch {
+                                    animX.snapTo(clampedPos.x)
+                                    animY.snapTo(clampedPos.y)
+                                }
+
+                                if (projection.distance > maxAllowedDist + 24f) {
                                     triggerWallCollisionHaptic(vibrator)
-                                    scope.launch {
-                                        launch { animX.animateTo(startNode.x, spring()) }
-                                        launch { animY.animateTo(startNode.y, spring()) }
-                                    }
+                                }
+
+                                // Check Goal Reach
+                                val distToGoal = hypot(clampedPos.x - goalNode.x, clampedPos.y - goalNode.y)
+                                if (distToGoal <= (iconRadiusPx * 1.35f)) {
+                                    isSuccess = true
+                                    triggerHeavyHaptic(vibrator)
+                                    onSuccess(app)
                                 }
                             },
                             onDragEnd = {
                                 if (!isSuccess) {
-                                    scope.launch {
-                                        launch { animX.animateTo(startNode.x, spring()) }
-                                        launch { animY.animateTo(startNode.y, spring()) }
+                                    val distToGoal = hypot(animX.value - goalNode.x, animY.value - goalNode.y)
+                                    if (distToGoal <= (iconRadiusPx * 1.35f)) {
+                                        isSuccess = true
+                                        triggerHeavyHaptic(vibrator)
+                                        onSuccess(app)
+                                    } else {
+                                        scope.launch {
+                                            launch { animX.animateTo(startNode.x, spring()) }
+                                            launch { animY.animateTo(startNode.y, spring()) }
+                                        }
                                     }
                                 }
                             }
@@ -318,23 +303,30 @@ fun MazeChallengeOverlay(
     }
 }
 
-// 2D Line Segment Distance Math for Maze Corridors
-private fun minDistanceToPath(p: Offset, waypoints: List<Offset>): Float {
-    var minDist = Float.MAX_VALUE
-    for (i in 0 until waypoints.size - 1) {
-        val dist = distanceToSegment(p, waypoints[i], waypoints[i + 1])
-        if (dist < minDist) minDist = dist
-    }
-    return minDist
-}
+private data class PathProjection(
+    val closestPoint: Offset,
+    val distance: Float
+)
 
-private fun distanceToSegment(p: Offset, a: Offset, b: Offset): Float {
-    val l2 = (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)
-    if (l2 == 0f) return hypot(p.x - a.x, p.y - a.y)
-    var t = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l2
-    t = t.coerceIn(0f, 1f)
-    val proj = Offset(a.x + t * (b.x - a.x), a.y + t * (b.y - a.y))
-    return hypot(p.x - proj.x, p.y - proj.y)
+// Continuous Polyline Projection Math for Smooth Maze Corridors
+private fun projectOntoPath(p: Offset, waypoints: List<Offset>): PathProjection {
+    var minDist = Float.MAX_VALUE
+    var bestPoint = waypoints.firstOrNull() ?: p
+    for (i in 0 until waypoints.size - 1) {
+        val a = waypoints[i]
+        val b = waypoints[i + 1]
+        val l2 = (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)
+        val proj = if (l2 == 0f) a else {
+            val t = (((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l2).coerceIn(0f, 1f)
+            Offset(a.x + t * (b.x - a.x), a.y + t * (b.y - a.y))
+        }
+        val dist = hypot(p.x - proj.x, p.y - proj.y)
+        if (dist < minDist) {
+            minDist = dist
+            bestPoint = proj
+        }
+    }
+    return PathProjection(bestPoint, minDist)
 }
 
 private fun triggerLightHaptic(vibrator: Vibrator?) {

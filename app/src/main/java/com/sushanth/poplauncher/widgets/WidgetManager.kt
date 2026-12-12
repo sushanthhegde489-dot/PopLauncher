@@ -1,8 +1,10 @@
 package com.sushanth.poplauncher.widgets
 
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
 import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,21 +16,33 @@ data class WidgetLayout(
     val gridX: Int = 0,
     val gridY: Int = 0,
     val spanX: Int = WidgetManager.DEFAULT_SPAN_X,
-    val spanY: Int = WidgetManager.DEFAULT_SPAN_Y
+    val spanY: Int = WidgetManager.DEFAULT_SPAN_Y,
+    /** Stacking order when widgets overlap; higher draws on top. */
+    val z: Int = 0
 )
 
 class WidgetManager(context: Context) {
 
-    private val appWidgetManager = AppWidgetManager.getInstance(context)
+    private val appContext = context.applicationContext
+    private val appWidgetManager = AppWidgetManager.getInstance(appContext)
 
     private val prefs: SharedPreferences =
-        context.getSharedPreferences(PREFS_WIDGETS, Context.MODE_PRIVATE)
+        appContext.getSharedPreferences(PREFS_WIDGETS, Context.MODE_PRIVATE)
 
     private val _pageWidgetIds = MutableStateFlow(loadPageWidgetIds())
     val pageWidgetIds: StateFlow<List<Int>> = _pageWidgetIds.asStateFlow()
 
     private val _widgetLayouts = MutableStateFlow<Map<String, WidgetLayout>>(loadWidgetLayouts())
     val widgetLayouts: StateFlow<Map<String, WidgetLayout>> = _widgetLayouts.asStateFlow()
+
+    /** Widget page option: let widgets sit on top of each other (stacked with [WidgetLayout.z]). */
+    private val _allowOverlap = MutableStateFlow(prefs.getBoolean(KEY_ALLOW_OVERLAP, false))
+    val allowOverlap: StateFlow<Boolean> = _allowOverlap.asStateFlow()
+
+    fun setAllowOverlap(allow: Boolean) {
+        prefs.edit { putBoolean(KEY_ALLOW_OVERLAP, allow) }
+        _allowOverlap.value = allow
+    }
 
     private fun loadPageWidgetIds(): List<Int> {
         val raw = prefs.getString(KEY_PAGE_WIDGET_IDS, "") ?: ""
@@ -50,23 +64,30 @@ class WidgetManager(context: Context) {
     private fun loadWidgetLayouts(): Map<String, WidgetLayout> {
         val raw = prefs.getString(KEY_WIDGET_LAYOUTS, null) ?: return emptyMap()
         val gridVersion = prefs.getInt(KEY_GRID_VERSION, 1)
+        val validAndroidKeys = _pageWidgetIds.value.mapTo(HashSet()) { "android:$it" }
         return runCatching {
             val json = JSONObject(raw)
             val map = mutableMapOf<String, WidgetLayout>()
             val keys = json.keys()
             val scale = if (gridVersion < CURRENT_GRID_VERSION) 2 else 1
+            var prunedOrphans = false
             while (keys.hasNext()) {
                 val k = keys.next()
+                if (k.startsWith("android:") && !validAndroidKeys.contains(k)) {
+                    prunedOrphans = true
+                    continue
+                }
                 val obj = json.getJSONObject(k)
                 map[k] = WidgetLayout(
                     key = k,
                     gridX = (obj.optInt("gridX", 0) * scale).coerceIn(0, GRID_COLUMNS - 1),
                     gridY = (obj.optInt("gridY", 0) * scale).coerceIn(0, GRID_ROWS - 1),
                     spanX = (obj.optInt("spanX", DEFAULT_SPAN_X / scale) * scale).coerceIn(1, GRID_COLUMNS),
-                    spanY = (obj.optInt("spanY", DEFAULT_SPAN_Y / scale) * scale).coerceIn(1, GRID_ROWS)
+                    spanY = (obj.optInt("spanY", DEFAULT_SPAN_Y / scale) * scale).coerceIn(1, GRID_ROWS),
+                    z = obj.optInt("z", 0)
                 )
             }
-            if (gridVersion < CURRENT_GRID_VERSION) {
+            if (gridVersion < CURRENT_GRID_VERSION || prunedOrphans) {
                 prefs.edit { putInt(KEY_GRID_VERSION, CURRENT_GRID_VERSION) }
                 saveWidgetLayouts(map)
             }
@@ -83,6 +104,21 @@ class WidgetManager(context: Context) {
         return Companion.findBestFitSlot(spanX, spanY, existingLayouts, excludeKey)
     }
 
+    /** Rough cell size before the widget page has been measured; the page re-clamps with real sizes. */
+    private fun estimatedCellSizeDp(): Pair<Float, Float> {
+        val config = appContext.resources.configuration
+        val widthDp = (config.screenWidthDp - PAGE_PADDING_DP * 2).coerceAtLeast(200)
+        val heightDp = (config.screenHeightDp - PAGE_PADDING_DP * 2 - SYSTEM_BARS_ESTIMATE_DP).coerceAtLeast(300)
+        return Pair(widthDp.toFloat() / GRID_COLUMNS, heightDp.toFloat() / GRID_ROWS)
+    }
+
+    private fun computeInitialSpan(info: AppWidgetProviderInfo?): Pair<Int, Int> {
+        if (info == null) return Pair(DEFAULT_SPAN_X, DEFAULT_SPAN_Y)
+        val (cellW, cellH) = estimatedCellSizeDp()
+        val limits = WidgetSizing.limitsFor(sizeSpecFor(info, appContext.resources.displayMetrics.density), cellW, cellH)
+        return Pair(limits.defaultSpanX, limits.defaultSpanY)
+    }
+
     fun addPageWidget(appWidgetId: Int) {
         val current = _pageWidgetIds.value.toMutableList()
         if (!current.contains(appWidgetId)) {
@@ -90,8 +126,11 @@ class WidgetManager(context: Context) {
             savePageWidgetIds(current)
             val key = "android:$appWidgetId"
             if (!_widgetLayouts.value.containsKey(key)) {
-                val (gx, gy) = findBestFitSlot(DEFAULT_SPAN_X, DEFAULT_SPAN_Y, _widgetLayouts.value, excludeKey = key)
-                updateWidgetLayout(key, gx, gy, DEFAULT_SPAN_X, DEFAULT_SPAN_Y)
+                val info = appWidgetManager.getAppWidgetInfo(appWidgetId)
+                val (initialSpanX, initialSpanY) = computeInitialSpan(info)
+                val pageLayouts = _widgetLayouts.value.filterKeys { !it.startsWith(HOME_PREFIX) }
+                val (gx, gy) = findBestFitSlot(initialSpanX, initialSpanY, pageLayouts, excludeKey = key)
+                updateWidgetLayout(key, gx, gy, initialSpanX, initialSpanY, z = WidgetLayers.topZ(pageLayouts.values))
             }
         }
     }
@@ -107,20 +146,30 @@ class WidgetManager(context: Context) {
         }
     }
 
-    fun updateWidgetLayout(key: String, gridX: Int, gridY: Int, spanX: Int, spanY: Int) {
+    fun updateWidgetLayout(key: String, gridX: Int, gridY: Int, spanX: Int, spanY: Int, z: Int? = null) {
         val current = _widgetLayouts.value.toMutableMap()
+        current[key] = sanitized(WidgetLayout(key, gridX, gridY, spanX, spanY, z ?: current[key]?.z ?: 0))
+        saveWidgetLayouts(current)
+    }
+
+    /** Saves several layouts at once (a move plus the layer renumbering it caused, for example). */
+    fun updateLayouts(layouts: Collection<WidgetLayout>) {
+        if (layouts.isEmpty()) return
+        val current = _widgetLayouts.value.toMutableMap()
+        layouts.forEach { current[it.key] = sanitized(it) }
+        saveWidgetLayouts(current)
+    }
+
+    private fun sanitized(layout: WidgetLayout): WidgetLayout {
+        val spanX = layout.spanX
+        val spanY = layout.spanY
+        val gridX = layout.gridX
+        val gridY = layout.gridY
         val safeSpanX = spanX.coerceIn(1, GRID_COLUMNS)
         val safeSpanY = spanY.coerceIn(1, GRID_ROWS)
         val safeGridX = gridX.coerceIn(0, (GRID_COLUMNS - safeSpanX).coerceAtLeast(0))
         val safeGridY = gridY.coerceIn(0, (GRID_ROWS - safeSpanY).coerceAtLeast(0))
-        current[key] = WidgetLayout(
-            key = key,
-            gridX = safeGridX,
-            gridY = safeGridY,
-            spanX = safeSpanX,
-            spanY = safeSpanY
-        )
-        saveWidgetLayouts(current)
+        return layout.copy(gridX = safeGridX, gridY = safeGridY, spanX = safeSpanX, spanY = safeSpanY)
     }
 
     fun removeLayout(key: String) {
@@ -143,6 +192,7 @@ class WidgetManager(context: Context) {
                 put("gridY", layout.gridY)
                 put("spanX", layout.spanX)
                 put("spanY", layout.spanY)
+                put("z", layout.z)
             }
             root.put(k, obj)
         }
@@ -160,7 +210,32 @@ class WidgetManager(context: Context) {
         private const val KEY_PAGE_WIDGET_IDS = "page_widget_ids"
         private const val KEY_WIDGET_LAYOUTS = "widget_layouts"
         private const val KEY_GRID_VERSION = "grid_version"
+        private const val KEY_ALLOW_OVERLAP = "allow_overlap"
+
+        /** Layout keys for widgets placed on the home screen grid (separate from the widget page). */
+        const val HOME_PREFIX = "home:"
+        fun homeKeyFor(builtinId: String) = "$HOME_PREFIX$builtinId"
         private const val CURRENT_GRID_VERSION = 2
+        private const val PAGE_PADDING_DP = 12
+        private const val SYSTEM_BARS_ESTIMATE_DP = 72
+
+        /** Reads a provider's declared size rules (px) into dp values for [WidgetSizing]. */
+        fun sizeSpecFor(info: AppWidgetProviderInfo, density: Float): WidgetSizeSpec {
+            val d = density.coerceAtLeast(1f)
+            val isS = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            return WidgetSizeSpec(
+                minWidthDp = info.minWidth / d,
+                minHeightDp = info.minHeight / d,
+                minResizeWidthDp = info.minResizeWidth / d,
+                minResizeHeightDp = info.minResizeHeight / d,
+                maxResizeWidthDp = if (isS) info.maxResizeWidth / d else 0f,
+                maxResizeHeightDp = if (isS) info.maxResizeHeight / d else 0f,
+                targetCellWidth = if (isS) info.targetCellWidth else 0,
+                targetCellHeight = if (isS) info.targetCellHeight else 0,
+                resizableHorizontally = (info.resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL) != 0,
+                resizableVertically = (info.resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL) != 0
+            )
+        }
 
         fun findBestFitSlot(
             spanX: Int = DEFAULT_SPAN_X,

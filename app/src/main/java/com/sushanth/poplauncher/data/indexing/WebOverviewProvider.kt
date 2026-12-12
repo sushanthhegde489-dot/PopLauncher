@@ -45,51 +45,54 @@ object WebOverviewProvider {
         null
     }
 
+    private val GEMINI_MODELS = listOf("gemini-2.5-flash", "gemini-2.0-flash")
+
     private fun fetchFromGemini(query: String, apiKey: String): String? {
-        var conn: HttpURLConnection? = null
-        return try {
-            val encodedKey = URLEncoder.encode(apiKey, "UTF-8")
-            val url = URI("https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$encodedKey").toURL()
-            conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = 4000
-                readTimeout = 4000
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json")
-                setRequestProperty("x-goog-api-key", apiKey)
-                setRequestProperty("User-Agent", "PopLauncher/1.0")
-            }
-
-            val contentObj = JSONObject().apply {
-                put("parts", JSONArray().put(JSONObject().apply {
-                    put("text", "Provide a direct, factual 2-sentence summary answering: $query. Plain text only, no markdown, asterisks, or bullet points.")
-                }))
-            }
-            val payload = JSONObject().apply {
-                put("contents", JSONArray().put(contentObj))
-            }
-
-            OutputStreamWriter(conn.outputStream, "UTF-8").use { writer ->
-                writer.write(payload.toString())
-                writer.flush()
-            }
-
-            if (conn.responseCode == 200) {
-                val response = conn.inputStream.bufferedReader().use { it.readTextLimited(MAX_RESPONSE_CHARS) }
-                val root = JSONObject(response)
-                val candidates = root.optJSONArray("candidates")
-                val parts = candidates?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
-                val text = parts?.optJSONObject(0)?.optString("text")
-                if (!text.isNullOrBlank()) {
-                    return text
-                }
-            }
-            null
-        } catch (_: Exception) {
-            null
-        } finally {
-            conn?.disconnect()
+        val contentObj = JSONObject().apply {
+            put("parts", JSONArray().put(JSONObject().apply {
+                put("text", "Provide a direct, factual 2-sentence summary answering: $query. Plain text only, no markdown, asterisks, or bullet points.")
+            }))
         }
+        val payload = JSONObject().apply {
+            put("contents", JSONArray().put(contentObj))
+        }.toString()
+
+        for (model in GEMINI_MODELS) {
+            var conn: HttpURLConnection? = null
+            try {
+                val url = URI("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent").toURL()
+                conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 4000
+                    readTimeout = 4000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("x-goog-api-key", apiKey)
+                    setRequestProperty("User-Agent", "PopLauncher/1.0")
+                }
+
+                OutputStreamWriter(conn.outputStream, "UTF-8").use { writer ->
+                    writer.write(payload)
+                    writer.flush()
+                }
+
+                if (conn.responseCode == 200) {
+                    val response = conn.inputStream.bufferedReader().use { it.readTextLimited(MAX_RESPONSE_CHARS) }
+                    val root = JSONObject(response)
+                    val candidates = root.optJSONArray("candidates")
+                    val parts = candidates?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+                    val text = parts?.optJSONObject(0)?.optString("text")
+                    if (!text.isNullOrBlank()) {
+                        return text
+                    }
+                }
+            } catch (_: Exception) {
+                // Try fallback model if available
+            } finally {
+                conn?.disconnect()
+            }
+        }
+        return null
     }
 
     private fun fetchFromDuckDuckGo(query: String): String? {

@@ -1,0 +1,812 @@
+{
+  "app/build.gradle.kts": {
+    "mtime": 1793437424.781,
+    "seen": 1793713397.1254838,
+    "ast_hash": "b1b819e25d9f1a643366267523330550",
+    "semantic_hash": "b1b819e25d9f1a643366267523330550"
+  },
+  "app/src/debug/java/com/sushanth/poplauncher/debug/WidgetGalleryActivity.kt": {
+    "mtime": 1793422677.6004562,
+    "seen": 1793713397.1254892,
+    "ast_hash": "8ff35614ca50f9b8646a4f2f20042305",
+    "semantic_hash": "8ff35614ca50f9b8646a4f2f20042305"
+  },
+  "app/src/main/assets/custom-widgets/manifest.json": {
+    "mtime": 1791991535.512,
+    "seen": 1793713397.1254916,
+    "ast_hash": "288ad6d63f6fa707f9bfbaa8c0b21d49",
+    "semantic_hash": "288ad6d63f6fa707f9bfbaa8c0b21d49"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/MainActivity.kt": {
+    "mtime": 1793602120.7564023,
+    "seen": 1793713397.125493,
+    "ast_hash": "7f1884161e439b5e34f28554e80b8d9c",
+    "semantic_hash": "7f1884161e439b5e34f28554e80b8d9c"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/accessibility/ScreenOffAccessibilityService.kt": {
+    "mtime": 1793266939.0424855,
+    "seen": 1793713397.1254942,
+    "ast_hash": "4524267bbfebb73e558230a3a38c2d8b",
+    "semantic_hash": "4524267bbfebb73e558230a3a38c2d8b"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/bubble/BubblePhysicsEngine.kt": {
+    "mtime": 1793336629.311682,
+    "seen": 1793713397.1254952,
+    "ast_hash": "822ca6a91408acc48ff2bad05a3c732e",
+    "semantic_hash": "822ca6a91408acc48ff2bad05a3c732e"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/bubble/FloatingAppBubble.kt": {
+    "mtime": 1793418183.024884,
+    "seen": 1793713397.1254964,
+    "ast_hash": "d7502a7139aae55d8c1cf45df691140d",
+    "semantic_hash": "d7502a7139aae55d8c1cf45df691140d"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/bubble/GravityIconPhysicsEngine.kt": {
+    "mtime": 1791896606.0,
+    "seen": 1793713397.125497,
+    "ast_hash": "4ca68eb81dee87cc9bfbcb1e1b0cb7dd",
+    "semantic_hash": "4ca68eb81dee87cc9bfbcb1e1b0cb7dd"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/bubble/MathChallengeOverlay.kt": {
+    "mtime": 1793354750.4388163,
+    "seen": 1793713397.125498,
+    "ast_hash": "c0c9291b52fc4bd4e0b56726179ebf64",
+    "semantic_hash": "c0c9291b52fc4bd4e0b56726179ebf64"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/bubble/MazeChallengeOverlay.kt": {
+    "mtime": 1793418183.0335019,
+    "seen": 1793713397.1254988,
+    "ast_hash": "08a9875f0b3bb5e8020763a31c6ba122",
+    "semantic_hash": "08a9875f0b3bb5e8020763a31c6ba122"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/bubble/MultiAppBubbleContainer.kt": {
+    "mtime": 1793602154.3833878,
+    "seen": 1793713397.1254997,
+    "ast_hash": "343fc1888ffe44a292275e2d555a38e9",
+    "semantic_hash": "343fc1888ffe44a292275e2d555a38e9"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/bubble/MultiBubblePhysicsEngine.kt": {
+    "mtime": 1793336634.0334704,
+    "seen": 1793713397.1255007,
+    "ast_hash": "5bae68fe31f3be804e04ce41c7457cf6",
+    "semantic_hash": "5bae68fe31f3be804e04ce41c7457cf6"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/bubble/PopParticles.kt": {
+    "mtime": 1791896640.0,
+    "seen": 1793713397.1255014,
+    "ast_hash": "36f24cd25896199d75876008908c503d",
+    "semantic_hash": "36f24cd25896199d75876008908c503d"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/bubble/RectObstacles.kt": {
+    "mtime": 1793336608.5811043,
+    "seen": 1793713397.125502,
+    "ast_hash": "3c3071f0125b68389688c9dce7dc4627",
+    "semantic_hash": "3c3071f0125b68389688c9dce7dc4627"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/bubble/SearchObstacle.kt": {
+    "mtime": 1793357450.4158254,
+    "seen": 1793713397.125503,
+    "ast_hash": "b3b0e45193fd00133e5d1069d989cc05",
+    "semantic_hash": "b3b0e45193fd00133e5d1069d989cc05"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/data/indexing/ContactSearchProvider.kt": {
+    "mtime": 1793336494.5865512,
+    "seen": 1793713397.1255038,
+    "ast_hash": "f730ce5ac4dca9a87744f71880877972",
+    "semantic_hash": "f730ce5ac4dca9a87744f71880877972"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/data/indexing/ConversationProvider.kt": {
+    "mtime": 1791896718.0,
+    "seen": 1793713397.1255047,
+    "ast_hash": "f58e743c6cd70fcd4fa9a653b9c8edfa",
+    "semantic_hash": "f58e743c6cd70fcd4fa9a653b9c8edfa"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/data/indexing/ConversationSearchProvider.kt": {
+    "mtime": 1793602247.5940444,
+    "seen": 1793713397.1255054,
+    "ast_hash": "c4023bdc4f09606f92d654e66aefe05a",
+    "semantic_hash": "c4023bdc4f09606f92d654e66aefe05a"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/data/indexing/DeepAppSearchProvider.kt": {
+    "mtime": 1792120289.2074044,
+    "seen": 1793713397.1255064,
+    "ast_hash": "8208b2dfd224431bab9498c7ee8e5691",
+    "semantic_hash": "8208b2dfd224431bab9498c7ee8e5691"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/data/indexing/FileSearchProvider.kt": {
+    "mtime": 1791994621.667773,
+    "seen": 1793713397.125507,
+    "ast_hash": "9ba960ffba99873e0bbc8ee0550e1621",
+    "semantic_hash": "9ba960ffba99873e0bbc8ee0550e1621"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/data/indexing/MediaSearchProvider.kt": {
+    "mtime": 1793266911.377132,
+    "seen": 1793713397.1255078,
+    "ast_hash": "503353c31d5bdc98ce2acdfa4f13e7fb",
+    "semantic_hash": "503353c31d5bdc98ce2acdfa4f13e7fb"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/data/indexing/RecentContacts.kt": {
+    "mtime": 1793336493.522528,
+    "seen": 1793713397.1255085,
+    "ast_hash": "e26ab01a3547b55a5fe72daa1ff4a731",
+    "semantic_hash": "e26ab01a3547b55a5fe72daa1ff4a731"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/data/indexing/SearchProvider.kt": {
+    "mtime": 1790481134.0,
+    "seen": 1793713397.1255097,
+    "ast_hash": "e316672c63e51c599e6fb3889542fe9b",
+    "semantic_hash": "e316672c63e51c599e6fb3889542fe9b"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/data/indexing/SettingsShortcutSearchProvider.kt": {
+    "mtime": 1793420934.6718504,
+    "seen": 1793713397.1255105,
+    "ast_hash": "7ca2ff3563d79585f006769ceb317d7a",
+    "semantic_hash": "7ca2ff3563d79585f006769ceb317d7a"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/data/indexing/WebOverviewProvider.kt": {
+    "mtime": 1792120327.800979,
+    "seen": 1793713397.1255112,
+    "ast_hash": "776091bb796720e9bf601f9399c2def8",
+    "semantic_hash": "776091bb796720e9bf601f9399c2def8"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/data/model/AppGroup.kt": {
+    "mtime": 1790934776.0,
+    "seen": 1793713397.125512,
+    "ast_hash": "a3bf5c6066e139e51344f2b86c8ef8c8",
+    "semantic_hash": "a3bf5c6066e139e51344f2b86c8ef8c8"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/data/model/BubbleConfig.kt": {
+    "mtime": 1793420947.1493134,
+    "seen": 1793713397.1255126,
+    "ast_hash": "815de9147610929e47caa7ec70218bd9",
+    "semantic_hash": "815de9147610929e47caa7ec70218bd9"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/data/model/GestureConfig.kt": {
+    "mtime": 1793419146.8659427,
+    "seen": 1793713397.1255138,
+    "ast_hash": "8d37b0b19774498a7e0d6ad64ae18d4f",
+    "semantic_hash": "8d37b0b19774498a7e0d6ad64ae18d4f"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/data/model/SearchEntity.kt": {
+    "mtime": 1793420541.6465921,
+    "seen": 1793713397.1255145,
+    "ast_hash": "f5d279681f94533220bf00fa1039a665",
+    "semantic_hash": "f5d279681f94533220bf00fa1039a665"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/data/repository/AppRepository.kt": {
+    "mtime": 1793419810.083212,
+    "seen": 1793713397.1255157,
+    "ast_hash": "e14daf76acef3fa990cdfe942d4087c9",
+    "semantic_hash": "e14daf76acef3fa990cdfe942d4087c9"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/data/repository/SearchIndexRepository.kt": {
+    "mtime": 1791896916.0,
+    "seen": 1793713397.125517,
+    "ast_hash": "80ebc260c49c742db5bff62e6d91409a",
+    "semantic_hash": "80ebc260c49c742db5bff62e6d91409a"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/data/repository/SearchRepository.kt": {
+    "mtime": 1793420521.5254786,
+    "seen": 1793713397.1255176,
+    "ast_hash": "6993ddf8f85339b78e460dbf6536c970",
+    "semantic_hash": "6993ddf8f85339b78e460dbf6536c970"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/data/repository/SettingsRepository.kt": {
+    "mtime": 1793602186.3495386,
+    "seen": 1793713397.1255186,
+    "ast_hash": "10696f5fb1828896ffdf466d2cdc1a45",
+    "semantic_hash": "10696f5fb1828896ffdf466d2cdc1a45"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/device/DeviceVendor.kt": {
+    "mtime": 1793268467.1885514,
+    "seen": 1793713397.1255193,
+    "ast_hash": "4458e7c760795abd142b22b40f9d8e10",
+    "semantic_hash": "4458e7c760795abd142b22b40f9d8e10"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/home/ClockMusicPlayer.kt": {
+    "mtime": 1793348498.632138,
+    "seen": 1793713397.1255202,
+    "ast_hash": "722007854a5f5610e8494514404d1425",
+    "semantic_hash": "722007854a5f5610e8494514404d1425"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/home/HomeContextMenu.kt": {
+    "mtime": 1793421343.5985525,
+    "seen": 1793713397.1255212,
+    "ast_hash": "dde539ca8788aebabba0977e5cd952dc",
+    "semantic_hash": "dde539ca8788aebabba0977e5cd952dc"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/home/HomeScreen.kt": {
+    "mtime": 1793602166.992189,
+    "seen": 1793713397.125522,
+    "ast_hash": "6eb2e6037198dc277f74cf1125cb9d0e",
+    "semantic_hash": "6eb2e6037198dc277f74cf1125cb9d0e"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/home/HomeWidgetArea.kt": {
+    "mtime": 1793422161.4434597,
+    "seen": 1793713397.1255226,
+    "ast_hash": "1779e625c228595de920387fdcf145de",
+    "semantic_hash": "1779e625c228595de920387fdcf145de"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/home/OnboardingSearchSetupOverlay.kt": {
+    "mtime": 1793420934.6732528,
+    "seen": 1793713397.1255236,
+    "ast_hash": "7eef027013472bcb457752db160a9213",
+    "semantic_hash": "7eef027013472bcb457752db160a9213"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/search/SearchField.kt": {
+    "mtime": 1793419893.966926,
+    "seen": 1793713397.1255243,
+    "ast_hash": "9fd459fb50a3a4003a6a7f3995f9219d",
+    "semantic_hash": "9fd459fb50a3a4003a6a7f3995f9219d"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/search/SearchOverlay.kt": {
+    "mtime": 1793421055.705771,
+    "seen": 1793713397.125525,
+    "ast_hash": "9ee407e7ddeb2eb5dedfd24c1eda5740",
+    "semantic_hash": "9ee407e7ddeb2eb5dedfd24c1eda5740"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/search/SearchResultItem.kt": {
+    "mtime": 1793421055.706341,
+    "seen": 1793713397.125526,
+    "ast_hash": "81352c10348bcd09cbdd86c520ff0b6a",
+    "semantic_hash": "81352c10348bcd09cbdd86c520ff0b6a"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/search/SearchResultsList.kt": {
+    "mtime": 1793421055.704855,
+    "seen": 1793713397.1255264,
+    "ast_hash": "602283cf56ce11fdb94718bfa8e24733",
+    "semantic_hash": "602283cf56ce11fdb94718bfa8e24733"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/settings/AppGroupsScreen.kt": {
+    "mtime": 1793419665.7905185,
+    "seen": 1793713397.125528,
+    "ast_hash": "a88afb9893adf947c2a705b9bc1e6fbc",
+    "semantic_hash": "a88afb9893adf947c2a705b9bc1e6fbc"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/settings/ConversationAppsScreen.kt": {
+    "mtime": 1793419662.2282767,
+    "seen": 1793713397.1255288,
+    "ast_hash": "47d58bac1ab646633e6c74a658acd8c4",
+    "semantic_hash": "47d58bac1ab646633e6c74a658acd8c4"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/settings/FrictionAppsScreen.kt": {
+    "mtime": 1793421014.2687087,
+    "seen": 1793713397.1255295,
+    "ast_hash": "def31f5a804770125d405a896bce550d",
+    "semantic_hash": "def31f5a804770125d405a896bce550d"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/settings/HiddenAppsSetupScreen.kt": {
+    "mtime": 1793419662.2284286,
+    "seen": 1793713397.1255305,
+    "ast_hash": "41ca3a21892a907916c7f692082ad457",
+    "semantic_hash": "41ca3a21892a907916c7f692082ad457"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/settings/HsvColorPicker.kt": {
+    "mtime": 1793418048.5622509,
+    "seen": 1793713397.1255312,
+    "ast_hash": "162af4a552ccff7d69c227caaf997f52",
+    "semantic_hash": "162af4a552ccff7d69c227caaf997f52"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/settings/SettingsScreen.kt": {
+    "mtime": 1793420934.6752887,
+    "seen": 1793713397.1255322,
+    "ast_hash": "a42ba80a73f1070920b7eb47d16d6032",
+    "semantic_hash": "a42ba80a73f1070920b7eb47d16d6032"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/settings/SubScreenTitleRow.kt": {
+    "mtime": 1793419838.1513693,
+    "seen": 1793713397.1255329,
+    "ast_hash": "7abfbb418f1a5c9b4c34c3edde8f870a",
+    "semantic_hash": "7abfbb418f1a5c9b4c34c3edde8f870a"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/settings/WallpaperSourceDialog.kt": {
+    "mtime": 1793420207.3039198,
+    "seen": 1793713397.1255336,
+    "ast_hash": "1b067eee377183cfb4e0b255d0121789",
+    "semantic_hash": "1b067eee377183cfb4e0b255d0121789"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/tiles/MonochromeTileService.kt": {
+    "mtime": 1792119457.4880366,
+    "seen": 1793713397.1255345,
+    "ast_hash": "cb345a87444be405371ca716ce2823ab",
+    "semantic_hash": "cb345a87444be405371ca716ce2823ab"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/tiles/WallpaperTileService.kt": {
+    "mtime": 1792119461.8951209,
+    "seen": 1793713397.1255352,
+    "ast_hash": "94d1d1e3b9f3b45756159bc743b16cde",
+    "semantic_hash": "94d1d1e3b9f3b45756159bc743b16cde"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/ui/Bubbles.kt": {
+    "mtime": 1793418110.3786967,
+    "seen": 1793713397.125536,
+    "ast_hash": "b8bb5e4ae1486b05027088d3a97e1bc8",
+    "semantic_hash": "b8bb5e4ae1486b05027088d3a97e1bc8"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/ui/EdgeToEdgeRow.kt": {
+    "mtime": 1793346797.9361658,
+    "seen": 1793713397.1255367,
+    "ast_hash": "cb43d33366e665e6fe5179a4a2a1a4eb",
+    "semantic_hash": "cb43d33366e665e6fe5179a4a2a1a4eb"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/ui/Haptics.kt": {
+    "mtime": 1793602120.7272747,
+    "seen": 1793713397.1255376,
+    "ast_hash": "c0b29369fa5fccedf746d95319b4fa92",
+    "semantic_hash": "c0b29369fa5fccedf746d95319b4fa92"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/ui/theme/Color.kt": {
+    "mtime": 1793420873.5308545,
+    "seen": 1793713397.1255383,
+    "ast_hash": "9aa401b4d738b8438a9dec0610766304",
+    "semantic_hash": "9aa401b4d738b8438a9dec0610766304"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/ui/theme/Theme.kt": {
+    "mtime": 1793420873.5314424,
+    "seen": 1793713397.125539,
+    "ast_hash": "8f25dbcba53403339732b47f43c25171",
+    "semantic_hash": "8f25dbcba53403339732b47f43c25171"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/ui/theme/ThemePalette.kt": {
+    "mtime": 1793417978.4146836,
+    "seen": 1793713397.1255398,
+    "ast_hash": "2c479312d795628285d222cff7b47c3e",
+    "semantic_hash": "2c479312d795628285d222cff7b47c3e"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/ui/theme/Type.kt": {
+    "mtime": 1793419898.5765307,
+    "seen": 1793713397.1255405,
+    "ast_hash": "e44e3be3eab39bfd3344b148023562b6",
+    "semantic_hash": "e44e3be3eab39bfd3344b148023562b6"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/util/IconUtils.kt": {
+    "mtime": 1792084474.7188659,
+    "seen": 1793713397.1255414,
+    "ast_hash": "2eb0887fa9952a32efc4e4dd62e5c62f",
+    "semantic_hash": "2eb0887fa9952a32efc4e4dd62e5c62f"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/util/PrivateSpaceHelper.kt": {
+    "mtime": 1791896484.0,
+    "seen": 1793713397.1255422,
+    "ast_hash": "ba864e69d4824572873f247832e815ed",
+    "semantic_hash": "ba864e69d4824572873f247832e815ed"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/LauncherAppWidgetHost.kt": {
+    "mtime": 1793420934.6731484,
+    "seen": 1793713397.1255429,
+    "ast_hash": "3715e9c765ab3e8adbf6973008fbfbd2",
+    "semantic_hash": "3715e9c765ab3e8adbf6973008fbfbd2"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/VisualWidgetPicker.kt": {
+    "mtime": 1793419893.9723828,
+    "seen": 1793713397.1255436,
+    "ast_hash": "5da0adb605ffaa6f63d13209a9c1fdee",
+    "semantic_hash": "5da0adb605ffaa6f63d13209a9c1fdee"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/WidgetGridEditor.kt": {
+    "mtime": 1793422355.350474,
+    "seen": 1793713397.1255448,
+    "ast_hash": "0152d217019866c5d541ecb24177d822",
+    "semantic_hash": "0152d217019866c5d541ecb24177d822"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/WidgetManager.kt": {
+    "mtime": 1793421979.9793077,
+    "seen": 1793713397.1255455,
+    "ast_hash": "2642d081f687ccd3dc7af90d526595e9",
+    "semantic_hash": "2642d081f687ccd3dc7af90d526595e9"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/WidgetPageView.kt": {
+    "mtime": 1793422128.4037793,
+    "seen": 1793713397.1255462,
+    "ast_hash": "99c54368c8dd241886ca77ca59f48484",
+    "semantic_hash": "99c54368c8dd241886ca77ca59f48484"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/WidgetSizing.kt": {
+    "mtime": 1793421979.7796767,
+    "seen": 1793713397.125547,
+    "ast_hash": "b7900de1344cdf33080cff667a3317b4",
+    "semantic_hash": "b7900de1344cdf33080cff667a3317b4"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/BuiltinWidgetHost.kt": {
+    "mtime": 1793356427.50504,
+    "seen": 1793713397.1255481,
+    "ast_hash": "a482464ddff262ac94b6b30fb90da6f8",
+    "semantic_hash": "a482464ddff262ac94b6b30fb90da6f8"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/BuiltinWidgetModels.kt": {
+    "mtime": 1793356427.5040689,
+    "seen": 1793713397.1255488,
+    "ast_hash": "960446cb3088a14e92bdb8f3da8b5d1c",
+    "semantic_hash": "960446cb3088a14e92bdb8f3da8b5d1c"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/BuiltinWidgetPicker.kt": {
+    "mtime": 1793419860.884475,
+    "seen": 1793713397.1255496,
+    "ast_hash": "33acb216dbf0bcbe3ec971c5217558a7",
+    "semantic_hash": "33acb216dbf0bcbe3ec971c5217558a7"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/BuiltinWidgetRepository.kt": {
+    "mtime": 1793336823.851562,
+    "seen": 1793713397.1255503,
+    "ast_hash": "f151eaa8b99c6bab35ad42fba7f154b9",
+    "semantic_hash": "f151eaa8b99c6bab35ad42fba7f154b9"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/BuiltinWidgetUi.kt": {
+    "mtime": 1793422760.231444,
+    "seen": 1793713397.125551,
+    "ast_hash": "8d327aaba2ee4342d6bb43e424436a6e",
+    "semantic_hash": "8d327aaba2ee4342d6bb43e424436a6e"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/DotMatrixText.kt": {
+    "mtime": 1793288304.4977274,
+    "seen": 1793713397.125552,
+    "ast_hash": "2481a1faf6e4f23748574ec9f596d998",
+    "semantic_hash": "2481a1faf6e4f23748574ec9f596d998"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/WidgetLayouts.kt": {
+    "mtime": 1793424259.1761966,
+    "seen": 1793713397.1255524,
+    "ast_hash": "1c8d8f15cc1b092a9a76a019dadb6d12",
+    "semantic_hash": "1c8d8f15cc1b092a9a76a019dadb6d12"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/services/AudioRecorderService.kt": {
+    "mtime": 1793602139.7252107,
+    "seen": 1793713397.1255534,
+    "ast_hash": "4f29a45af8319814ea596409a19b88e4",
+    "semantic_hash": "4f29a45af8319814ea596409a19b88e4"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/services/BatteryHistory.kt": {
+    "mtime": 1793423173.7576349,
+    "seen": 1793713397.125554,
+    "ast_hash": "f09a4e024c4476b2ce08c7d970eb3a50",
+    "semantic_hash": "f09a4e024c4476b2ce08c7d970eb3a50"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/services/MediaListenerService.kt": {
+    "mtime": 1793286340.5922308,
+    "seen": 1793713397.125555,
+    "ast_hash": "373d130c94d8cb7d682cf4ed5fa1c613",
+    "semantic_hash": "373d130c94d8cb7d682cf4ed5fa1c613"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/services/WeatherRepository.kt": {
+    "mtime": 1793423237.686446,
+    "seen": 1793713397.1255558,
+    "ast_hash": "5ed1b213fc054e9ae148806899d62a49",
+    "semantic_hash": "5ed1b213fc054e9ae148806899d62a49"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/types/AudioVisualizer.kt": {
+    "mtime": 1793602166.9918022,
+    "seen": 1793713397.1255565,
+    "ast_hash": "e2fc30131a6c20db97c0442b6ad5148b",
+    "semantic_hash": "e2fc30131a6c20db97c0442b6ad5148b"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/types/AwayTimeWidget.kt": {
+    "mtime": 1793423532.3499503,
+    "seen": 1793713397.1255574,
+    "ast_hash": "9f516ae429f68680249debe26d555573",
+    "semantic_hash": "9f516ae429f68680249debe26d555573"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/types/BatteryWidget.kt": {
+    "mtime": 1793423210.0353973,
+    "seen": 1793713397.1255584,
+    "ast_hash": "15fb35a6bc500b2715eb154f6b307595",
+    "semantic_hash": "15fb35a6bc500b2715eb154f6b307595"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/types/CollectorWidget.kt": {
+    "mtime": 1793424114.0153573,
+    "seen": 1793713397.1255593,
+    "ast_hash": "edda65ef013713b03c98193cbfbc34fd",
+    "semantic_hash": "edda65ef013713b03c98193cbfbc34fd"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/types/CompassWidget.kt": {
+    "mtime": 1793423621.5843024,
+    "seen": 1793713397.12556,
+    "ast_hash": "2f4ab52b2d530a5755c9190143f4a1a5",
+    "semantic_hash": "2f4ab52b2d530a5755c9190143f4a1a5"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/types/CountdownWidget.kt": {
+    "mtime": 1793423532.350521,
+    "seen": 1793713397.125561,
+    "ast_hash": "0075e9d6be240c8fbd3b50cd868a89ce",
+    "semantic_hash": "0075e9d6be240c8fbd3b50cd868a89ce"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/types/MediaSupport.kt": {
+    "mtime": 1793423954.0197752,
+    "seen": 1793713397.125562,
+    "ast_hash": "4260a86a38f79ab91b330382db3b501a",
+    "semantic_hash": "4260a86a38f79ab91b330382db3b501a"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/types/MusicWidget.kt": {
+    "mtime": 1793424259.1772134,
+    "seen": 1793713397.1255634,
+    "ast_hash": "b8d3a5a54cab6516d50bf9c20d7745db",
+    "semantic_hash": "b8d3a5a54cab6516d50bf9c20d7745db"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/types/PedometerWidget.kt": {
+    "mtime": 1793423544.1613407,
+    "seen": 1793713397.125564,
+    "ast_hash": "f172abbaa8bff6b30f10bd0a9eb48726",
+    "semantic_hash": "f172abbaa8bff6b30f10bd0a9eb48726"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/types/PhotoSupport.kt": {
+    "mtime": 1793356427.505429,
+    "seen": 1793713397.1255648,
+    "ast_hash": "bdd0f2f7243d6098d0249c45739e1a54",
+    "semantic_hash": "bdd0f2f7243d6098d0249c45739e1a54"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/types/QuickLookWidget.kt": {
+    "mtime": 1793423570.4047773,
+    "seen": 1793713397.1255658,
+    "ast_hash": "fef0e0025b701ce9687d6bf329015b80",
+    "semantic_hash": "fef0e0025b701ce9687d6bf329015b80"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/types/QuickSettingsWidget.kt": {
+    "mtime": 1793423761.097308,
+    "seen": 1793713397.1255665,
+    "ast_hash": "450483c1252059e9ec26177a3f24ed26",
+    "semantic_hash": "450483c1252059e9ec26177a3f24ed26"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/types/RecorderWidget.kt": {
+    "mtime": 1793423645.3384287,
+    "seen": 1793713397.1255674,
+    "ast_hash": "f00d6b97a831fca70e8a1b44a836391a",
+    "semantic_hash": "f00d6b97a831fca70e8a1b44a836391a"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/types/ScreenTimeWidget.kt": {
+    "mtime": 1793423440.3445318,
+    "seen": 1793713397.1255682,
+    "ast_hash": "ea5f980de890930022a3258550ece56a",
+    "semantic_hash": "ea5f980de890930022a3258550ece56a"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/types/UsageData.kt": {
+    "mtime": 1793423302.3686984,
+    "seen": 1793713397.125569,
+    "ast_hash": "1af53c620e425028f4b909074c85d78f",
+    "semantic_hash": "1af53c620e425028f4b909074c85d78f"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/types/WeatherWidget.kt": {
+    "mtime": 1793423550.7461507,
+    "seen": 1793713397.1255698,
+    "ast_hash": "72b98b28769c9c0095eaf9fa4d7d22ca",
+    "semantic_hash": "72b98b28769c9c0095eaf9fa4d7d22ca"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/builtin/types/WidgetSupport.kt": {
+    "mtime": 1793357516.9835188,
+    "seen": 1793713397.1255705,
+    "ast_hash": "de28baa95318b565cb35209d39d17599",
+    "semantic_hash": "de28baa95318b565cb35209d39d17599"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/custom/CustomWidgetCatalog.kt": {
+    "mtime": 1791897662.0,
+    "seen": 1793713397.1255713,
+    "ast_hash": "45bcee7a5dbc3434aed00a2441f4c261",
+    "semantic_hash": "45bcee7a5dbc3434aed00a2441f4c261"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/custom/CustomWidgetModels.kt": {
+    "mtime": 1793418093.2205524,
+    "seen": 1793713397.1255717,
+    "ast_hash": "9b4b9c1809668533136280c2e89f8487",
+    "semantic_hash": "9b4b9c1809668533136280c2e89f8487"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/custom/CustomWidgetRenderer.kt": {
+    "mtime": 1793419893.9662805,
+    "seen": 1793713397.1255727,
+    "ast_hash": "5180404544bb3433ae2e1266a1cc7992",
+    "semantic_hash": "5180404544bb3433ae2e1266a1cc7992"
+  },
+  "app/src/main/java/com/sushanth/poplauncher/widgets/custom/CustomWidgetRepository.kt": {
+    "mtime": 1791897680.0,
+    "seen": 1793713397.1255734,
+    "ast_hash": "7a18bf40ace1ed01962ce029e210d46b",
+    "semantic_hash": "7a18bf40ace1ed01962ce029e210d46b"
+  },
+  "app/src/test/java/com/sushanth/poplauncher/BubblePhysicsEngineTest.kt": {
+    "mtime": 1791085274.0,
+    "seen": 1793713397.125574,
+    "ast_hash": "56a2397a5b35bd9d2f105ae6baf6f201",
+    "semantic_hash": "56a2397a5b35bd9d2f105ae6baf6f201"
+  },
+  "app/src/test/java/com/sushanth/poplauncher/CustomWidgetManifestTest.kt": {
+    "mtime": 1791897680.0,
+    "seen": 1793713397.1255748,
+    "ast_hash": "3b68e63e94ae0255195123bea4af3d36",
+    "semantic_hash": "3b68e63e94ae0255195123bea4af3d36"
+  },
+  "app/src/test/java/com/sushanth/poplauncher/FileAndMediaSearchProviderTest.kt": {
+    "mtime": 1791897686.0,
+    "seen": 1793713397.1255758,
+    "ast_hash": "0af7c955acb6ae6fdbdb60dadfa599e5",
+    "semantic_hash": "0af7c955acb6ae6fdbdb60dadfa599e5"
+  },
+  "app/src/test/java/com/sushanth/poplauncher/GravityIconPhysicsEngineTest.kt": {
+    "mtime": 1791085276.0,
+    "seen": 1793713397.1255767,
+    "ast_hash": "146de97ae97b54366d3e5660f890515b",
+    "semantic_hash": "146de97ae97b54366d3e5660f890515b"
+  },
+  "app/src/test/java/com/sushanth/poplauncher/MultiBubblePhysicsEngineTest.kt": {
+    "mtime": 1792085561.254155,
+    "seen": 1793713397.1255772,
+    "ast_hash": "3c84fbe8ea96dbdefe363f2cacd3a251",
+    "semantic_hash": "3c84fbe8ea96dbdefe363f2cacd3a251"
+  },
+  "app/src/test/java/com/sushanth/poplauncher/NewFeaturesUnitTest.kt": {
+    "mtime": 1793419952.629697,
+    "seen": 1793713397.125578,
+    "ast_hash": "a74bae7d09d46ae694c9e00ef752c670",
+    "semantic_hash": "a74bae7d09d46ae694c9e00ef752c670"
+  },
+  "app/src/test/java/com/sushanth/poplauncher/PersonAndWebSearchTest.kt": {
+    "mtime": 1791085278.0,
+    "seen": 1793713397.1255786,
+    "ast_hash": "510529575dd5ae9e71940fc0b3a6c6c0",
+    "semantic_hash": "510529575dd5ae9e71940fc0b3a6c6c0"
+  },
+  "app/src/test/java/com/sushanth/poplauncher/SearchAndUxFeaturesTest.kt": {
+    "mtime": 1793420947.150636,
+    "seen": 1793713397.1255798,
+    "ast_hash": "767a645db8452a6ab0f7de4b03cd96d9",
+    "semantic_hash": "767a645db8452a6ab0f7de4b03cd96d9"
+  },
+  "app/src/test/java/com/sushanth/poplauncher/SearchFrictionLogicTest.kt": {
+    "mtime": 1791036584.0,
+    "seen": 1793713397.1255805,
+    "ast_hash": "78fd6a0a845f8b4a58a7119019128911",
+    "semantic_hash": "78fd6a0a845f8b4a58a7119019128911"
+  },
+  "app/src/test/java/com/sushanth/poplauncher/SmartSearchAndFrictionTest.kt": {
+    "mtime": 1790481134.0,
+    "seen": 1793713397.125581,
+    "ast_hash": "3c4ece9ab5deb2a1eeae28dc0eeaeeb4",
+    "semantic_hash": "3c4ece9ab5deb2a1eeae28dc0eeaeeb4"
+  },
+  "app/src/test/java/com/sushanth/poplauncher/bubble/NewBubbleBehaviourTest.kt": {
+    "mtime": 1793348288.6931949,
+    "seen": 1793713397.1255817,
+    "ast_hash": "1e4c49e43ef88adc43849cff5f774b1e",
+    "semantic_hash": "1e4c49e43ef88adc43849cff5f774b1e"
+  },
+  "app/src/test/java/com/sushanth/poplauncher/widgets/BuiltinWidgetModelsTest.kt": {
+    "mtime": 1793286475.295431,
+    "seen": 1793713397.1255827,
+    "ast_hash": "a6cbefe88044f7cc1cf4801cfa39265f",
+    "semantic_hash": "a6cbefe88044f7cc1cf4801cfa39265f"
+  },
+  "app/src/test/java/com/sushanth/poplauncher/widgets/WidgetDataTest.kt": {
+    "mtime": 1793423671.610089,
+    "seen": 1793713397.1255834,
+    "ast_hash": "a179304a0719387df71237fa68cc69bb",
+    "semantic_hash": "a179304a0719387df71237fa68cc69bb"
+  },
+  "app/src/test/java/com/sushanth/poplauncher/widgets/WidgetPlacementTest.kt": {
+    "mtime": 1793422215.078084,
+    "seen": 1793713397.1255841,
+    "ast_hash": "cbe89d25277480facc37abf38112f620",
+    "semantic_hash": "cbe89d25277480facc37abf38112f620"
+  },
+  "app/src/test/java/com/sushanth/poplauncher/widgets/WidgetSizingTest.kt": {
+    "mtime": 1793267928.6666682,
+    "seen": 1793713397.1255848,
+    "ast_hash": "85be377bd71c08550eac9dbcd6c84e6d",
+    "semantic_hash": "85be377bd71c08550eac9dbcd6c84e6d"
+  },
+  "build.gradle.kts": {
+    "mtime": 1791104562.551903,
+    "seen": 1793713397.1255856,
+    "ast_hash": "9c20c1a91b85110d1e04008d21a71043",
+    "semantic_hash": "9c20c1a91b85110d1e04008d21a71043"
+  },
+  "git_control.ps1": {
+    "mtime": 1791006554.345168,
+    "seen": 1793713397.1255865,
+    "ast_hash": "8731ac224f4684a0a8d44f642267c0c7",
+    "semantic_hash": "8731ac224f4684a0a8d44f642267c0c7"
+  },
+  "gradlew": {
+    "mtime": 1790423107.3084738,
+    "seen": 1793713397.1255872,
+    "ast_hash": "266606e78242737ef3da02a80ea0564d",
+    "semantic_hash": "266606e78242737ef3da02a80ea0564d"
+  },
+  "settings.gradle.kts": {
+    "mtime": 1790423107.330687,
+    "seen": 1793713397.1255882,
+    "ast_hash": "6b2bb03e3f6062ea23db9711b6c9f9fc",
+    "semantic_hash": "6b2bb03e3f6062ea23db9711b6c9f9fc"
+  },
+  "CUSTOM_WIDGETS.md": {
+    "mtime": 1790504988.823674,
+    "seen": 1793713397.125589,
+    "ast_hash": "baa5140f74f983697ad219bcc8a97064",
+    "semantic_hash": "baa5140f74f983697ad219bcc8a97064"
+  },
+  "FILE_MAP.md": {
+    "mtime": 1793423761.1444538,
+    "seen": 1793713397.12559,
+    "ast_hash": "09da1e195f94e9d66da3a8f0b4dc20d6",
+    "semantic_hash": "09da1e195f94e9d66da3a8f0b4dc20d6"
+  },
+  "PLAY_STORE_RELEASE.md": {
+    "mtime": 1790486509.4589806,
+    "seen": 1793713397.1255908,
+    "ast_hash": "c8128f591980c069c198b1fa76d125b6",
+    "semantic_hash": "c8128f591980c069c198b1fa76d125b6"
+  },
+  "fixes.md": {
+    "mtime": 1793421460.399507,
+    "seen": 1793713397.1255915,
+    "ast_hash": "459af4039a671ac1de169c4a2a57ce6f",
+    "semantic_hash": "459af4039a671ac1de169c4a2a57ce6f"
+  },
+  "privacy-policy.html": {
+    "mtime": 1793291495.7482677,
+    "seen": 1793713397.1255922,
+    "ast_hash": "1a9403be3688ec7ad46a9891a77168d2",
+    "semantic_hash": "1a9403be3688ec7ad46a9891a77168d2"
+  },
+  "reports/ux-audit-2026-10-31-poplauncher.md": {
+    "mtime": 1793421460.395507,
+    "seen": 1793713397.1255932,
+    "ast_hash": "d28b5c72a84dbcde081fa874e4ee267d",
+    "semantic_hash": "d28b5c72a84dbcde081fa874e4ee267d"
+  },
+  "app/src/main/res/mipmap-hdpi/ic_launcher.webp": {
+    "mtime": 1790481134.0,
+    "seen": 1793713397.1255941,
+    "ast_hash": "39d9bb21eb48f128a71c3f01ad3cd427",
+    "semantic_hash": "39d9bb21eb48f128a71c3f01ad3cd427"
+  },
+  "app/src/main/res/mipmap-hdpi/ic_launcher_round.webp": {
+    "mtime": 1790481134.0,
+    "seen": 1793713397.1255949,
+    "ast_hash": "70d6f58af3c76ee221c829b1ce9daa04",
+    "semantic_hash": "70d6f58af3c76ee221c829b1ce9daa04"
+  },
+  "app/src/main/res/mipmap-mdpi/ic_launcher.webp": {
+    "mtime": 1790481134.0,
+    "seen": 1793713397.1255956,
+    "ast_hash": "d2acce71c7b46e5e9540d23a9f7b2166",
+    "semantic_hash": "d2acce71c7b46e5e9540d23a9f7b2166"
+  },
+  "app/src/main/res/mipmap-mdpi/ic_launcher_round.webp": {
+    "mtime": 1790481134.0,
+    "seen": 1793713397.1255965,
+    "ast_hash": "6376acb48f96a855ee95c113cd7fd616",
+    "semantic_hash": "6376acb48f96a855ee95c113cd7fd616"
+  },
+  "app/src/main/res/mipmap-xhdpi/ic_launcher.webp": {
+    "mtime": 1790481134.0,
+    "seen": 1793713397.1255972,
+    "ast_hash": "bd087d80b70bec05a43c745f29dc3ffc",
+    "semantic_hash": "bd087d80b70bec05a43c745f29dc3ffc"
+  },
+  "app/src/main/res/mipmap-xhdpi/ic_launcher_round.webp": {
+    "mtime": 1790481134.0,
+    "seen": 1793713397.125598,
+    "ast_hash": "7479edd56ab712609f030054bffd7263",
+    "semantic_hash": "7479edd56ab712609f030054bffd7263"
+  },
+  "app/src/main/res/mipmap-xxhdpi/ic_launcher.webp": {
+    "mtime": 1790481134.0,
+    "seen": 1793713397.1255987,
+    "ast_hash": "ea180e8d1a2e8300cc998b987266b736",
+    "semantic_hash": "ea180e8d1a2e8300cc998b987266b736"
+  },
+  "app/src/main/res/mipmap-xxhdpi/ic_launcher_round.webp": {
+    "mtime": 1790481134.0,
+    "seen": 1793713397.1255999,
+    "ast_hash": "947842742b29eeda80ee0805e1600366",
+    "semantic_hash": "947842742b29eeda80ee0805e1600366"
+  },
+  "app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp": {
+    "mtime": 1790481134.0,
+    "seen": 1793713397.1256006,
+    "ast_hash": "54ab624970c86c2146e76b93f27586f7",
+    "semantic_hash": "54ab624970c86c2146e76b93f27586f7"
+  },
+  "app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.webp": {
+    "mtime": 1790481134.0,
+    "seen": 1793713397.1256013,
+    "ast_hash": "9ee591be72fb336861a8044086054daa",
+    "semantic_hash": "9ee591be72fb336861a8044086054daa"
+  }
+}

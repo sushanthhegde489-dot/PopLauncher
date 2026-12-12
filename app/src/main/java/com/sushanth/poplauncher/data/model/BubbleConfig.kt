@@ -9,16 +9,22 @@ enum class BubbleSpeed(val label: String, val speedMultiplier: Float) {
 }
 
 enum class BubbleBehavior(val label: String) {
-    DRIFT("Gentle Float"),
-    RANDOMIZED("Dynamic Drift"),
-    CONTINUOUS("Smooth Stream")
+    DRIFT("Gentle float"),
+    RANDOMIZED("Dynamic drift"),
+    CONTINUOUS("Smooth stream")
 }
 
-enum class PopDifficulty(val label: String, val holdThresholdMs: Long, val isMazeChallenge: Boolean = false) {
-    EASY("Low Friction (1.0s)", 1000L, false),
-    NORMAL("Medium Friction (1.8s)", 1800L, false),
-    HARD("High Friction (2.5s)", 2500L, false),
-    MAZE("Mindful Maze Navigation", 1000L, true)
+enum class PopDifficulty(
+    val label: String,
+    val holdThresholdMs: Long,
+    val isMazeChallenge: Boolean = false,
+    val isMathChallenge: Boolean = false
+) {
+    EASY("Hold 1s", 1000L, false),
+    NORMAL("Hold 1.8s", 1800L, false),
+    HARD("Hold 2.5s", 2500L, false),
+    MAZE("Maze", 1000L, true),
+    MATH("Math", 1000L, isMathChallenge = true)
 }
 
 data class BubbleConfig(
@@ -37,8 +43,8 @@ enum class AnimationLevel(val label: String, val scale: Float) {
 }
 
 enum class AiLaunchMode(val label: String) {
-    VOICE_DICTATION("Voice & Dictation"),
-    TEXT_CHAT("Text Chat")
+    VOICE_DICTATION("Voice"),
+    TEXT_CHAT("Text chat")
 }
 
 data class AiOverviewHistoryItem(
@@ -72,6 +78,8 @@ data class LauncherSettings(
     val showClock: Boolean = true,
     val clock24Hour: Boolean = true,
     val showDate: Boolean = true,
+    val showClockMusicPlayer: Boolean = true,
+    val showClockVisualizer: Boolean = true,
     val searchAnimationEnabled: Boolean = true,
     val animationLevel: AnimationLevel = AnimationLevel.STANDARD,
     val hideStatusBarOnHomeScreen: Boolean = false,

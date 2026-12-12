@@ -9,7 +9,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 // ============================================================
-// MAROON PALETTE
+// MAROON (brand accent)
 // ============================================================
 
 val Maroon = Color(0xFF8B1E3F)
@@ -37,20 +37,20 @@ val PeachDark = Color(0xFF99452F)
 // PREDEFINED THEME PALETTE COLORS
 // ============================================================
 
-val CyanPrimary = Color(0xFF00E5FF)
-val CyanSecondary = Color(0xFF80F0FF)
+val CyanPrimary = Color(0xFF4FB8C8)
+val CyanSecondary = Color(0xFF8FD3DD)
 
-val AmberPrimary = Color(0xFFFFB703)
-val AmberSecondary = Color(0xFFFFD166)
+val AmberPrimary = Color(0xFFE0A43A)
+val AmberSecondary = Color(0xFFEDC57A)
 
-val EmeraldPrimary = Color(0xFF00F5D4)
-val EmeraldSecondary = Color(0xFF7DF8E7)
+val EmeraldPrimary = Color(0xFF3FB58F)
+val EmeraldSecondary = Color(0xFF86D3B8)
 
-val VioletPrimary = Color(0xFFC77DFF)
-val VioletSecondary = Color(0xFFE0AAFF)
+val VioletPrimary = Color(0xFFA58BD8)
+val VioletSecondary = Color(0xFFC6B4E8)
 
-val CoralPrimary = Color(0xFFFF6B6B)
-val CoralSecondary = Color(0xFFFF9E9E)
+val CoralPrimary = Color(0xFFE0706A)
+val CoralSecondary = Color(0xFFEDA09B)
 
 fun parseHexColor(hex: String, fallback: Color = Color(0xFFFF007F)): Color {
     return try {
@@ -74,37 +74,37 @@ fun colorToHex(color: Color): String {
 
 
 // ============================================================
-// DARK MODE
+// DARK MODE (warm graphite neutrals; maroon stays in the accent)
 // ============================================================
 
-val DarkBackground = Color(0xFF10090C)
-val DarkSurface = Color(0xFF180F12)
-val DarkSurfaceVariant = Color(0xFF26171C)
-val DarkSurfaceContainer = Color(0xFF211419)
+val DarkBackground = Color(0xFF121112)
+val DarkSurface = Color(0xFF19181A)
+val DarkSurfaceVariant = Color(0xFF252325)
+val DarkSurfaceContainer = Color(0xFF1F1D1F)
 
-val DarkOnBackground = Color(0xFFFFF0F3)
-val DarkOnSurface = Color(0xFFFFF0F3)
-val DarkOnSurfaceVariant = Color(0xFFD8BEC5)
+val DarkOnBackground = Color(0xFFF2F0F0)
+val DarkOnSurface = Color(0xFFF2F0F0)
+val DarkOnSurfaceVariant = Color(0xFFB8B3B4)
 
-val DarkOutline = Color(0xFF76545E)
-val DarkOutlineVariant = Color(0xFF49343A)
+val DarkOutline = Color(0xFF6E696B)
+val DarkOutlineVariant = Color(0xFF3A3738)
 
 
 // ============================================================
 // LIGHT MODE
 // ============================================================
 
-val LightBackground = Color(0xFFFFF8F9)
-val LightSurface = Color(0xFFFFFBFC)
-val LightSurfaceVariant = Color(0xFFF3E1E5)
-val LightSurfaceContainer = Color(0xFFF8ECEF)
+val LightBackground = Color(0xFFF8F7F6)
+val LightSurface = Color(0xFFFCFBFA)
+val LightSurfaceVariant = Color(0xFFEAE7E6)
+val LightSurfaceContainer = Color(0xFFF1EFEE)
 
-val LightOnBackground = Color(0xFF21181B)
-val LightOnSurface = Color(0xFF21181B)
-val LightOnSurfaceVariant = Color(0xFF59454B)
+val LightOnBackground = Color(0xFF1C1A1B)
+val LightOnSurface = Color(0xFF1C1A1B)
+val LightOnSurfaceVariant = Color(0xFF5A5556)
 
-val LightOutline = Color(0xFF8D747B)
-val LightOutlineVariant = Color(0xFFD9C2C8)
+val LightOutline = Color(0xFF8C8688)
+val LightOutlineVariant = Color(0xFFD6D2D2)
 
 
 // ============================================================
@@ -145,4 +145,18 @@ private fun relativeLuminance(color: Color): Float {
     fun linear(channel: Float): Float =
         if (channel <= 0.03928f) channel / 12.92f else ((channel + 0.055f) / 1.055f).pow(2.4f)
     return 0.2126f * linear(color.red) + 0.7152f * linear(color.green) + 0.0722f * linear(color.blue)
+}
+
+/**
+ * Moves [color] toward [towards] in small steps until it reads at [minRatio] on [surface].
+ * Used so an accent that is fine as a fill is also readable when it is used as text.
+ */
+fun readableOn(color: Color, surface: Color, towards: Color, minRatio: Float = 4.5f): Color {
+    var result = color
+    var step = 0
+    while (contrastRatio(result, surface) < minRatio && step < 20) {
+        step++
+        result = blend(towards, color, step * 0.05f)
+    }
+    return result
 }

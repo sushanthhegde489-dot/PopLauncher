@@ -333,6 +333,11 @@ class AppRepository(context: Context) {
 
     private val monochromeIconCache = LruCache<String, Drawable>(128)
 
+    /** Drops rebuildable icon caches when the system is low on memory. */
+    fun trimMemory() {
+        synchronized(monochromeIconCache) { monochromeIconCache.evictAll() }
+    }
+
     fun getAppIcon(packageName: String, isMonochrome: Boolean = false, userHandle: UserHandle? = null): Drawable? {
         val cacheKey = "$packageName:${userHandle?.hashCode() ?: 0}"
         if (isMonochrome) {
@@ -364,7 +369,7 @@ class AppRepository(context: Context) {
             id = "app:$packageName#${userHandle?.hashCode() ?: 0}#$activityName",
             title = label,
             subtitle = when {
-                isFriction -> "Deliberate launch (Bubble)"
+                isFriction -> "Pop the bubble to open"
                 isPrivate -> "Private Space"
                 isClone -> "Dual / Cloned App"
                 else -> null

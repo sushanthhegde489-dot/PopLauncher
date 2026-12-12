@@ -1,5 +1,7 @@
 package com.sushanth.poplauncher.data.indexing
 
+import com.sushanth.poplauncher.device.DeviceVendor
+
 import android.Manifest
 import android.content.ContentResolver
 import android.content.ContentUris
@@ -141,10 +143,10 @@ class MediaSearchProvider(
                     val dateAddedSec = if (dateAddedIdx >= 0) cursor.getLong(dateAddedIdx) else 0L
 
                     val contentUri = ContentUris.withAppendedId(imageUri, id)
-                    val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                    val viewIntent = DeviceVendor.preferVendorGallery(context, Intent(Intent.ACTION_VIEW).apply {
                         setDataAndType(contentUri, mime)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
+                    })
 
                     val albumLabel = bucket ?: "Photos"
                     val formattedSize = formatFileSize(size)
@@ -248,10 +250,10 @@ class MediaSearchProvider(
                     val dateAddedSec = if (dateAddedIdx >= 0) cursor.getLong(dateAddedIdx) else 0L
 
                     val contentUri = ContentUris.withAppendedId(videoUri, id)
-                    val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                    val viewIntent = DeviceVendor.preferVendorGallery(context, Intent(Intent.ACTION_VIEW).apply {
                         setDataAndType(contentUri, mime)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
+                    })
 
                     val albumLabel = bucket ?: "Videos"
                     val formattedDuration = formatDuration(durationMs)

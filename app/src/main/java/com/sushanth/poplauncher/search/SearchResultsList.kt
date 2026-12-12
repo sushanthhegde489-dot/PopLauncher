@@ -1,13 +1,16 @@
 package com.sushanth.poplauncher.search
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
 import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.UserHandle
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,13 +34,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -46,7 +50,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -76,12 +80,13 @@ import kotlinx.coroutines.launch
 enum class SearchResultCategory(val title: String, val icon: ImageVector) {
     ALL("All", Icons.Outlined.Widgets),
     APPS("Apps", Icons.Outlined.Apps),
+    SETTINGS("Settings", Icons.Outlined.Settings),
     CONTACTS("Contacts", Icons.Outlined.Person),
     CONVERSATIONS("Chats", Icons.Outlined.Forum),
     FILES("Files", Icons.Outlined.Description),
     MEDIA("Media", Icons.Outlined.Image),
     SHORTCUTS("Shortcuts", Icons.Outlined.Bolt),
-    AI_OVERVIEW("AI Overview", Icons.Outlined.AutoAwesome)
+    AI_OVERVIEW("AI Overview", Icons.Outlined.TravelExplore)
 }
 
 @Composable
@@ -107,13 +112,14 @@ fun SearchResultsList(
         }
         WebOverviewEntity(
             query = query,
-            title = "AI Overview for \"$query\"",
-            subtitle = "Tap to search Google or get AI overview",
+            title = "Search the web for \"$query\"",
+            subtitle = "Opens in your browser",
             browserIntent = browserIntent,
             deepSearchOptions = emptyList(),
             summaryText = null,
             isLoading = false,
-            isLiveWeb = false
+            isLiveWeb = false,
+            isAiOverview = false
         )
     } else null
 
@@ -130,14 +136,14 @@ fun SearchResultsList(
                 Text(
                     text = if (providerErrors.isNotEmpty()) "Permission required" else "No direct match",
                     color = MaterialTheme.colorScheme.onBackground,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 val description = if (providerErrors.isNotEmpty()) {
                     providerErrors.joinToString("\n")
                 } else {
-                    "Try searching with a different keyword or application name."
+                    "Try searching with a different keyword or application name"
                 }
                 Text(
                     text = description,
@@ -154,7 +160,7 @@ fun SearchResultsList(
                         },
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Grant access", fontWeight = FontWeight.SemiBold)
+                        Text("Grant access", fontWeight = FontWeight.Medium)
                     }
                 }
             }
@@ -163,18 +169,39 @@ fun SearchResultsList(
     }
 
     val apps = remember(results) { results.filterIsInstance<AppEntity>() }
+    val systemSettings = remember(results) {
+        results.filterIsInstance<DeepSearchEntity>().filter { it.source == "System Settings" || it.id.startsWith("setting:") || it.id.startsWith("system:") }
+    }
     val contacts = remember(results) { results.filterIsInstance<PersonEntity>() }
     val conversations = remember(results) { results.filterIsInstance<ConversationEntity>() }
     val files = remember(results) { results.filterIsInstance<FileEntity>() }
     val media = remember(results) { results.filterIsInstance<MediaEntity>() }
-    val shortcuts = remember(results) { results.filterIsInstance<DeepSearchEntity>() }
+    val shortcuts = remember(results) {
+        results.filterIsInstance<DeepSearchEntity>().filter { !(it.source == "System Settings" || it.id.startsWith("setting:") || it.id.startsWith("system:")) }
+    }
 
     val packageOnlyIconLookup: (String) -> Drawable? = { pkg -> getAppIcon(pkg, null) }
 
     LazyColumn(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(bottom = 12.dp)
+        modifier = modifier
+            .fillMaxWidth()
+            // Fade results out at the top and bottom edges instead of slicing them.
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val fade = 20.dp.toPx()
+                drawRect(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        (fade / size.height) to Color.Black,
+                        (1f - fade / size.height) to Color.Black,
+                        1f to Color.Transparent
+                    ),
+                    blendMode = BlendMode.DstIn
+                )
+            },
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp)
     ) {
         // Missing Permission Prompt Banner
         if (providerErrors.isNotEmpty()) {
@@ -207,11 +234,11 @@ fun SearchResultsList(
         if (selectedCategory == SearchResultCategory.ALL || selectedCategory == SearchResultCategory.APPS) {
             if (apps.isNotEmpty()) {
                 if (selectedCategory == SearchResultCategory.ALL) {
-                    item(key = "header_apps") {
-                        SectionHeader(title = "Applications", count = apps.size, icon = Icons.Outlined.Apps)
+                    item(key = "header_apps", contentType = "header") {
+                        SectionHeader(title = "Apps", count = apps.size, icon = Icons.Outlined.Apps)
                     }
                 }
-                itemsIndexed(items = apps, key = { _, it -> it.id }) { idx, entity ->
+                itemsIndexed(items = apps, key = { _, it -> it.id }, contentType = { _, _ -> "result" }) { idx, entity ->
                     AnimatedSearchItem(animationLevel = animationLevel, index = idx, modifier = Modifier.animateItem()) {
                         val icon = getAppIcon(entity.packageName, entity.userHandle)
                         SearchResultItem(
@@ -226,14 +253,35 @@ fun SearchResultsList(
             }
         }
 
+        if (selectedCategory == SearchResultCategory.ALL || selectedCategory == SearchResultCategory.SETTINGS) {
+            if (systemSettings.isNotEmpty()) {
+                if (selectedCategory == SearchResultCategory.ALL) {
+                    item(key = "header_system_settings", contentType = "header") {
+                        SectionHeader(title = "System settings", count = systemSettings.size, icon = Icons.Outlined.Settings)
+                    }
+                }
+                itemsIndexed(items = systemSettings, key = { _, it -> it.id }, contentType = { _, _ -> "result" }) { idx, entity ->
+                    AnimatedSearchItem(animationLevel = animationLevel, index = idx, modifier = Modifier.animateItem()) {
+                        SearchResultItem(
+                            entity = entity,
+                            appIcon = null,
+                            getAppIcon = packageOnlyIconLookup,
+                            onClick = { onEntityClick(entity) },
+                            onSubActionClick = { onEntityClick(it) }
+                        )
+                    }
+                }
+            }
+        }
+
         if (selectedCategory == SearchResultCategory.ALL || selectedCategory == SearchResultCategory.CONTACTS) {
             if (contacts.isNotEmpty()) {
                 if (selectedCategory == SearchResultCategory.ALL) {
-                    item(key = "header_contacts") {
+                    item(key = "header_contacts", contentType = "header") {
                         SectionHeader(title = "Contacts", count = contacts.size, icon = Icons.Outlined.Person)
                     }
                 }
-                itemsIndexed(items = contacts, key = { _, it -> it.id }) { idx, entity ->
+                itemsIndexed(items = contacts, key = { _, it -> it.id }, contentType = { _, _ -> "result" }) { idx, entity ->
                     AnimatedSearchItem(animationLevel = animationLevel, index = idx, modifier = Modifier.animateItem()) {
                         SearchResultItem(
                             entity = entity,
@@ -250,11 +298,11 @@ fun SearchResultsList(
         if (selectedCategory == SearchResultCategory.ALL || selectedCategory == SearchResultCategory.CONVERSATIONS) {
             if (conversations.isNotEmpty()) {
                 if (selectedCategory == SearchResultCategory.ALL) {
-                    item(key = "header_conversations") {
-                        SectionHeader(title = "Conversations", count = conversations.size, icon = Icons.Outlined.Forum)
+                    item(key = "header_conversations", contentType = "header") {
+                        SectionHeader(title = "Chats", count = conversations.size, icon = Icons.Outlined.Forum)
                     }
                 }
-                itemsIndexed(items = conversations, key = { _, it -> it.id }) { idx, entity ->
+                itemsIndexed(items = conversations, key = { _, it -> it.id }, contentType = { _, _ -> "result" }) { idx, entity ->
                     AnimatedSearchItem(animationLevel = animationLevel, index = idx, modifier = Modifier.animateItem()) {
                         val icon = entity.appPackage?.let { getAppIcon(it, null) }
                         SearchResultItem(
@@ -272,11 +320,11 @@ fun SearchResultsList(
         if (selectedCategory == SearchResultCategory.ALL || selectedCategory == SearchResultCategory.FILES) {
             if (files.isNotEmpty()) {
                 if (selectedCategory == SearchResultCategory.ALL) {
-                    item(key = "header_files") {
-                        SectionHeader(title = "Files & Documents", count = files.size, icon = Icons.Outlined.Description)
+                    item(key = "header_files", contentType = "header") {
+                        SectionHeader(title = "Files", count = files.size, icon = Icons.Outlined.Description)
                     }
                 }
-                itemsIndexed(items = files, key = { _, it -> it.id }) { idx, entity ->
+                itemsIndexed(items = files, key = { _, it -> it.id }, contentType = { _, _ -> "result" }) { idx, entity ->
                     AnimatedSearchItem(animationLevel = animationLevel, index = idx, modifier = Modifier.animateItem()) {
                         SearchResultItem(
                             entity = entity,
@@ -293,11 +341,11 @@ fun SearchResultsList(
         if (selectedCategory == SearchResultCategory.ALL || selectedCategory == SearchResultCategory.MEDIA) {
             if (media.isNotEmpty()) {
                 if (selectedCategory == SearchResultCategory.ALL) {
-                    item(key = "header_media") {
-                        SectionHeader(title = "Photos & Media", count = media.size, icon = Icons.Outlined.Image)
+                    item(key = "header_media", contentType = "header") {
+                        SectionHeader(title = "Photos & videos", count = media.size, icon = Icons.Outlined.Image)
                     }
                 }
-                itemsIndexed(items = media, key = { _, it -> it.id }) { idx, entity ->
+                itemsIndexed(items = media, key = { _, it -> it.id }, contentType = { _, _ -> "result" }) { idx, entity ->
                     AnimatedSearchItem(animationLevel = animationLevel, index = idx, modifier = Modifier.animateItem()) {
                         SearchResultItem(
                             entity = entity,
@@ -314,15 +362,17 @@ fun SearchResultsList(
         if (selectedCategory == SearchResultCategory.ALL || selectedCategory == SearchResultCategory.SHORTCUTS) {
             if (shortcuts.isNotEmpty()) {
                 if (selectedCategory == SearchResultCategory.ALL) {
-                    item(key = "header_shortcuts") {
-                        SectionHeader(title = "Shortcuts & Actions", count = shortcuts.size, icon = Icons.Outlined.Bolt)
+                    item(key = "header_shortcuts", contentType = "header") {
+                        SectionHeader(title = "Shortcuts", count = shortcuts.size, icon = Icons.Outlined.Bolt)
                     }
                 }
-                itemsIndexed(items = shortcuts, key = { _, it -> it.id }) { idx, entity ->
+                itemsIndexed(items = shortcuts, key = { _, it -> it.id }, contentType = { _, _ -> "result" }) { idx, entity ->
                     AnimatedSearchItem(animationLevel = animationLevel, index = idx, modifier = Modifier.animateItem()) {
+                        // Shortcuts belong to an app, so they wear that app's icon.
+                        val icon = remember(entity.appPackage) { getAppIcon(entity.appPackage, null) }
                         SearchResultItem(
                             entity = entity,
-                            appIcon = null,
+                            appIcon = icon,
                             getAppIcon = packageOnlyIconLookup,
                             onClick = { onEntityClick(entity) },
                             onSubActionClick = { onEntityClick(it) }
@@ -334,8 +384,8 @@ fun SearchResultsList(
 
         // Bottom AI Overview when local results exist and ALL category is viewed
         if (effectiveOverview != null && results.isNotEmpty() && selectedCategory == SearchResultCategory.ALL) {
-            item(key = "header_web_overview_bottom") {
-                SectionHeader(title = "AI Overview", count = null, icon = Icons.Outlined.AutoAwesome)
+            item(key = "header_web_overview_bottom", contentType = "header") {
+                SectionHeader(title = if (effectiveOverview.isAiOverview) "AI Overview" else "Web", count = null, icon = Icons.Outlined.TravelExplore)
             }
             item(key = "ai_overview_bottom") {
                 AnimatedSearchItem(animationLevel = animationLevel, index = 4, modifier = Modifier.animateItem()) {
@@ -368,11 +418,16 @@ fun SearchCategoriesBar(
     if (results.isEmpty() && webOverview == null && query.isBlank()) return
 
     val apps = remember(results) { results.filterIsInstance<AppEntity>() }
+    val systemSettings = remember(results) {
+        results.filterIsInstance<DeepSearchEntity>().filter { it.source == "System Settings" || it.id.startsWith("setting:") || it.id.startsWith("system:") }
+    }
     val contacts = remember(results) { results.filterIsInstance<PersonEntity>() }
     val conversations = remember(results) { results.filterIsInstance<ConversationEntity>() }
     val files = remember(results) { results.filterIsInstance<FileEntity>() }
     val media = remember(results) { results.filterIsInstance<MediaEntity>() }
-    val shortcuts = remember(results) { results.filterIsInstance<DeepSearchEntity>() }
+    val shortcuts = remember(results) {
+        results.filterIsInstance<DeepSearchEntity>().filter { !(it.source == "System Settings" || it.id.startsWith("setting:") || it.id.startsWith("system:")) }
+    }
 
     val totalCount = results.size + if (webOverview != null) 1 else 0
 
@@ -380,7 +435,7 @@ fun SearchCategoriesBar(
         modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(vertical = 4.dp),
+            .padding(vertical = 4.dp, horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         CategoryChip(
@@ -395,6 +450,14 @@ fun SearchCategoriesBar(
                 count = apps.size,
                 isSelected = selectedCategory == SearchResultCategory.APPS,
                 onClick = { onCategorySelect(SearchResultCategory.APPS) }
+            )
+        }
+        if (systemSettings.isNotEmpty()) {
+            CategoryChip(
+                category = SearchResultCategory.SETTINGS,
+                count = systemSettings.size,
+                isSelected = selectedCategory == SearchResultCategory.SETTINGS,
+                onClick = { onCategorySelect(SearchResultCategory.SETTINGS) }
             )
         }
         if (contacts.isNotEmpty()) {
@@ -442,6 +505,8 @@ fun SearchCategoriesBar(
         if (query.isNotBlank()) {
             CategoryChip(
                 category = SearchResultCategory.AI_OVERVIEW,
+                // With AI Overview off in Settings this only opens a web search; say so.
+                label = if (webOverview != null) null else "Web",
                 count = null,
                 isSelected = selectedCategory == SearchResultCategory.AI_OVERVIEW,
                 onClick = { onCategorySelect(SearchResultCategory.AI_OVERVIEW) }
@@ -456,7 +521,8 @@ fun CategoryChip(
     count: Int?,
     isSelected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    label: String? = null
 ) {
     val bg = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
     val contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
@@ -478,12 +544,13 @@ fun CategoryChip(
             modifier = Modifier.size(14.dp)
         )
         Spacer(modifier = Modifier.width(6.dp))
-        val text = if (count != null) "${category.title} ($count)" else category.title
+        val title = label ?: category.title
+        val text = if (count != null) "$title ($count)" else title
         Text(
             text = text,
             color = contentColor,
             fontSize = 12.sp,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+            fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal
         )
     }
 }
@@ -504,32 +571,24 @@ private fun SectionHeader(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(15.dp)
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = title,
             color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.3.sp
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium
         )
         if (count != null) {
             Spacer(modifier = Modifier.width(6.dp))
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(horizontal = 6.dp, vertical = 1.dp)
-            ) {
-                Text(
-                    text = count.toString(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            Text(
+                text = count.toString(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace
+            )
         }
     }
 }
@@ -555,7 +614,7 @@ private fun AnimatedSearchItem(
         if (delayMs > 0L) {
             delay(delayMs)
         }
-        val animDuration = (260 * animationLevel.scale).toInt().coerceAtLeast(80)
+        val animDuration = 260 // speed follows the app-wide animation level
         launch {
             alphaAnim.animateTo(
                 targetValue = 1f,
@@ -565,19 +624,13 @@ private fun AnimatedSearchItem(
         launch {
             translateYAnim.animateTo(
                 targetValue = 0f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessLow
-                )
+                animationSpec = tween(animDuration, easing = FastOutSlowInEasing)
             )
         }
         launch {
             scaleAnim.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessLow
-                )
+                animationSpec = tween(animDuration, easing = FastOutSlowInEasing)
             )
         }
     }
@@ -631,10 +684,10 @@ private fun PermissionPromptCard(
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Search Access Required",
+                    text = "Search needs access",
                     color = MaterialTheme.colorScheme.onBackground,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Medium
                 )
                 Text(
                     text = errors.joinToString(" • "),
@@ -649,7 +702,7 @@ private fun PermissionPromptCard(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp)
         ) {
-            Text("Grant Search Access", fontWeight = FontWeight.SemiBold)
+            Text("Allow access", fontWeight = FontWeight.Medium)
         }
     }
 }

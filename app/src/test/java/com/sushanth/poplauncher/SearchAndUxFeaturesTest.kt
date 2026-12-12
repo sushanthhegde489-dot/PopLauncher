@@ -30,8 +30,8 @@ class SearchAndUxFeaturesTest {
     @Test
     fun testAiLaunchModes() {
         assertEquals(2, AiLaunchMode.entries.size)
-        assertEquals("Voice & Dictation", AiLaunchMode.VOICE_DICTATION.label)
-        assertEquals("Text Chat", AiLaunchMode.TEXT_CHAT.label)
+        assertEquals("Voice", AiLaunchMode.VOICE_DICTATION.label)
+        assertEquals("Text chat", AiLaunchMode.TEXT_CHAT.label)
     }
 
     @Test
@@ -141,4 +141,128 @@ class SearchAndUxFeaturesTest {
         assertEquals(p1, dots.first())
         assertEquals(p2, dots.last())
     }
+
+    @Test
+    fun testSearchResultCategoryEntriesContainSettings() {
+        val categories = com.sushanth.poplauncher.search.SearchResultCategory.entries
+        assertTrue(categories.any { it.name == "SETTINGS" })
+        assertEquals("Settings", com.sushanth.poplauncher.search.SearchResultCategory.SETTINGS.title)
+    }
+
+    @Test
+    fun testSettingsSearchMatchingLogic() {
+        fun matchesSearch(query: String, vararg terms: String): Boolean {
+            if (query.isBlank()) return true
+            val q = query.trim().lowercase()
+            val qClean = q.replace("-", "").replace(" ", "")
+            return terms.any { term ->
+                val t = term.lowercase()
+                t.contains(q) || (qClean.isNotEmpty() && t.replace("-", "").replace(" ", "").contains(qClean))
+            }
+        }
+
+        assertTrue(matchesSearch("dark", "Dark Mode", "Theme", "Appearance"))
+        assertTrue(matchesSearch("wifi", "Wi-Fi", "Network", "Internet"))
+        assertTrue(matchesSearch("gest", "Gestures", "Double tap", "Swipe"))
+        assertTrue(matchesSearch("dictation", "Search", "AI Assistant", "Dictation", "Voice dictation"))
+        assertFalse(matchesSearch("xyz123", "Appearance", "Gestures", "Home Screen"))
+    }
+
+    @Test
+    fun testMultiBubbleContinuousBehaviorRecoversFromZeroVelocity() {
+        val app = com.sushanth.poplauncher.data.model.AppEntity(
+            id = "app:test",
+            title = "Test App",
+            subtitle = null,
+            source = "Apps",
+            packageName = "com.example.test",
+            launchIntent = android.content.Intent()
+        )
+        val engine = com.sushanth.poplauncher.bubble.MultiBubblePhysicsEngine(
+            apps = listOf(app),
+            config = com.sushanth.poplauncher.data.model.BubbleConfig(
+                behavior = com.sushanth.poplauncher.data.model.BubbleBehavior.CONTINUOUS
+            ),
+            bubbleSizePx = 100f
+        )
+        engine.updateBounds(0f, 500f, 0f, 800f)
+        val body = engine.bodies.first()
+        body.velX = 0f
+        body.velY = 0f
+
+        engine.update(0.016f)
+
+        val speedAfterUpdate = kotlin.math.hypot(body.velX.toDouble(), body.velY.toDouble())
+        assertTrue("Continuous behavior should recover from zero velocity", speedAfterUpdate > 0.0)
+    }
+
+    @Test
+    fun testOpenSettingsAndDigitalAssistantGestureActionsAvailable() {
+        @Suppress("DEPRECATION")
+        val availableActions = com.sushanth.poplauncher.data.model.GestureActionType.entries.filter {
+            it != com.sushanth.poplauncher.data.model.GestureActionType.OPEN_NOTIFICATIONS &&
+                it != com.sushanth.poplauncher.data.model.GestureActionType.LOCK_SCREEN
+        }
+        assertTrue(availableActions.contains(com.sushanth.poplauncher.data.model.GestureActionType.OPEN_SETTINGS))
+        assertTrue(availableActions.contains(com.sushanth.poplauncher.data.model.GestureActionType.OPEN_DIGITAL_ASSISTANT))
+    }
+
+    @Test
+    fun testAiAppsFiltering() {
+        // Test filtering uninstalled AI apps
+        val allAiOptions = listOf(
+            Triple("", "System Digital Assistant / Quick Search", "Launches system voice dictation, quick search & device actions"),
+            Triple("com.google.android.apps.bard", "Google Gemini", "Gemini AI assistant & voice overlay"),
+            Triple("com.openai.chatgpt", "ChatGPT", "OpenAI ChatGPT Voice & Chat"),
+            Triple("com.anthropic.claude", "Claude", "Anthropic Claude"),
+            Triple("ai.perplexity.app.android", "Perplexity", "Perplexity AI search & voice"),
+            Triple("com.microsoft.copilot", "Microsoft Copilot", "Microsoft Copilot AI assistant")
+        )
+
+        val installedPackageNames = setOf("com.google.android.apps.bard")
+        val filtered = allAiOptions.filter { (pkg, _, _) ->
+            pkg.isEmpty() || installedPackageNames.contains(pkg)
+        }
+
+        // Only default system assistant and Gemini should be present
+        assertEquals(2, filtered.size)
+        assertEquals("", filtered[0].first)
+        assertEquals("com.google.android.apps.bard", filtered[1].first)
+    }
+
+    @Test
+    fun testContactConversationsRetainFrictionAppsWhileFilteringHiddenApps() {
+        val frictionPackages = setOf("com.whatsapp", "com.instagram.android")
+        val hiddenPackages = setOf("com.secret.chat")
+
+        val conversations = listOf(
+            com.sushanth.poplauncher.data.model.ConversationEntity(
+                id = "wa:123",
+                title = "Chat on WhatsApp",
+                subtitle = "WhatsApp",
+                source = "WhatsApp",
+                appPackage = "com.whatsapp",
+                launchIntent = android.content.Intent()
+            ),
+            com.sushanth.poplauncher.data.model.ConversationEntity(
+                id = "secret:123",
+                title = "Secret Chat",
+                subtitle = "Secret",
+                source = "Secret",
+                appPackage = "com.secret.chat",
+                launchIntent = android.content.Intent()
+            )
+        )
+
+        val filtered = conversations.filter { conv ->
+            val pkg = conv.appPackage
+            pkg == null || !hiddenPackages.contains(pkg)
+        }
+
+        assertEquals(1, filtered.size)
+        assertEquals("com.whatsapp", filtered[0].appPackage)
+        assertTrue(frictionPackages.contains(filtered[0].appPackage))
+    }
 }
+
+

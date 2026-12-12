@@ -32,7 +32,7 @@ class LauncherAppWidgetHost(
         @android.annotation.SuppressLint("SetTextI18n")
         override fun getErrorView(): View {
             return TextView(context).apply {
-                text = "Widget Error"
+                text = "Widget couldn't load"
                 setTextColor(Color.RED)
                 setBackgroundColor(Color.BLACK)
             }

@@ -1,5 +1,6 @@
 package com.sushanth.poplauncher.settings
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,7 +42,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,8 +66,8 @@ fun HiddenAppsSetupScreen(
     settingsRepository: SettingsRepository,
     onComplete: () -> Unit
 ) {
-    val apps by appRepository.installedApps.collectAsState()
-    val settings by settingsRepository.settings.collectAsState()
+    val apps by appRepository.installedApps.collectAsStateWithLifecycle()
+    val settings by settingsRepository.settings.collectAsStateWithLifecycle()
     val hiddenPackages = settings.hiddenAppPackages
     val isMonochrome = LocalIsMonochromeTheme.current
 
@@ -100,47 +100,32 @@ fun HiddenAppsSetupScreen(
                     .statusBarsPadding()
                     .padding(top = 8.dp, bottom = 12.dp, start = 16.dp, end = 16.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    IconButton(onClick = onComplete) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MaterialTheme.colorScheme.onBackground
-                        )
+                SubScreenTitleRow(
+                    title = "Hidden apps",
+                    subtitle = when (hiddenPackages.size) {
+                        0 -> "No apps hidden"
+                        1 -> "1 app hidden"
+                        else -> "${hiddenPackages.size} apps hidden"
+                    },
+                    onBack = onComplete,
+                    trailing = {
+                        Button(
+                            onClick = onComplete,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary
+                            ),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Done")
+                        }
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Hidden Apps",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = "${hiddenPackages.size} hidden apps selected",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Button(
-                        onClick = onComplete,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary
-                        ),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Done")
-                    }
-                }
+                )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -160,7 +145,7 @@ fun HiddenAppsSetupScreen(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "Hidden apps are excluded from ordinary search. When you type \"hidden apps\", all selected apps emerge together as floating bubbles.",
+                            text = "Hidden apps stay out of search. Type \"hidden apps\" to bring them all up as bubbles.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -174,7 +159,7 @@ fun HiddenAppsSetupScreen(
                     onValueChange = { filterQuery = it },
                     placeholder = {
                         Text(
-                            text = "Filter installed apps...",
+                            text = "Filter apps",
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
                     },
@@ -308,7 +293,11 @@ fun HiddenAppsSetupScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = if (app.isClone) "Dual / Cloned Application" else "Installed Application",
+                                text = when {
+                                    app.isClone -> "Clone"
+                                    isHidden -> "Hidden from search"
+                                    else -> "Shows in search"
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (app.isClone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1

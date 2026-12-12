@@ -67,7 +67,7 @@ sealed class WidgetElement {
     ) : WidgetElement()
 
     data class TextField(
-        val placeholder: String = "Enter text...",
+        val placeholder: String = "Text",
         val targetVar: String = "input",
         val action: ActionType = ActionType.SET_VALUE,
         val param: String = ""
@@ -321,7 +321,7 @@ data class CustomWidget(
                     param = obj.optString("param", "1").take(MAX_STATE_VALUE_LENGTH)
                 )
                 "input", "textfield" -> WidgetElement.TextField(
-                    placeholder = obj.optString("placeholder", "Enter text...").take(MAX_TEXT_LENGTH),
+                    placeholder = obj.optString("placeholder", "Text").take(MAX_TEXT_LENGTH),
                     targetVar = obj.optString("targetVar", "input").take(MAX_STATE_KEY_LENGTH),
                     action = try { ActionType.valueOf(obj.optString("action", "SET_VALUE")) } catch (_: Exception) { ActionType.SET_VALUE },
                     param = obj.optString("param", "").take(MAX_STATE_VALUE_LENGTH)

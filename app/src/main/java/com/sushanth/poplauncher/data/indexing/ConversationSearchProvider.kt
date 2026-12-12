@@ -1,5 +1,9 @@
 package com.sushanth.poplauncher.data.indexing
 
+import com.sushanth.poplauncher.data.model.DeepSearchEntity
+
+import android.content.pm.ShortcutInfo
+
 import android.Manifest
 import android.content.ContentResolver
 import android.content.Context
@@ -40,8 +44,9 @@ class ConversationSearchProvider(
         val trimmed = query.trim()
         if (trimmed.length < 2) return@withContext emptyList()
 
-        val results = mutableListOf<ConversationEntity>()
-        val frictionPackages = settings?.frictionAppPackages ?: emptySet()
+        val results = mutableListOf<SearchEntity>()
+        val hiddenPackages = (settings?.hiddenAppPackages ?: emptySet())
+            .mapTo(HashSet()) { it.substringBefore("#") }
         val allowedConversationPackages = settings?.conversationAppPackages
         val queryLower = trimmed.lowercase()
 
@@ -63,11 +68,21 @@ class ConversationSearchProvider(
                     )
                 }
                 val shortcuts = launcherApps.getShortcuts(q, Process.myUserHandle()) ?: emptyList()
+                // Apps that publish chats; their untagged dynamic shortcuts are most likely chats too.
+                val chatPackages = shortcuts.filter { looksLikeChat(it) }.mapTo(HashSet()) { it.`package` }
                 for (s in shortcuts) {
                     val pkg = s.`package`
-                    // Never leak conversations for friction apps (e.g. Instagram)
-                    if (frictionPackages.contains(pkg)) continue
-                    if (allowedConversationPackages != null && !allowedConversationPackages.contains(pkg)) continue
+                    // Never leak conversations for hidden apps
+                    if (hiddenPackages.contains(pkg)) continue
+                    // Apps also publish plain action shortcuts ("Search", "New tab"). Only real chats
+                    // belong under Conversations; the rest are listed as shortcuts of their app.
+                    val isConversation = looksLikeChat(s)
+                    // A messaging app the user turned off under Conversation apps: drop its chats, including
+                    // untagged dynamic ones, so they don't come back under "Shortcuts". Static (manifest)
+                    // action shortcuts stay.
+                    if (allowedConversationPackages != null && !allowedConversationPackages.contains(pkg) &&
+                        (isConversation || (pkg in chatPackages && !s.isDeclaredInManifest))
+                    ) continue
 
                     val label = s.shortLabel?.toString() ?: s.longLabel?.toString() ?: ""
                     if (label.isBlank()) continue
@@ -92,12 +107,20 @@ class ConversationSearchProvider(
                         }
 
                         results.add(
-                            ConversationEntity(
+                            if (isConversation) ConversationEntity(
                                 id = "shortcut:${pkg}:${s.id}",
                                 title = label,
-                                subtitle = "Direct chat on $appName",
+                                subtitle = "Chat on $appName",
                                 source = appName,
                                 personAssociation = label,
+                                appPackage = pkg,
+                                launchIntent = directAppIntent,
+                                searchableTerms = listOf(label, appName)
+                            ) else DeepSearchEntity(
+                                id = "appshortcut:${pkg}:${s.id}",
+                                title = label,
+                                subtitle = "$appName shortcut",
+                                source = appName,
                                 appPackage = pkg,
                                 launchIntent = directAppIntent,
                                 searchableTerms = listOf(label, appName)
@@ -108,18 +131,24 @@ class ConversationSearchProvider(
             }
         } catch (_: Exception) {}
 
-        // 2. Query ContactsContract for Contacts with WhatsApp, Telegram & SMS Chat Actions
-        val isWhatsAppActive = !frictionPackages.contains("com.whatsapp") &&
+        // 2. Query ContactsContract for Contacts with WhatsApp, WhatsApp Business, Telegram, Signal & SMS Chat Actions
+        val isWhatsAppActive = !hiddenPackages.contains("com.whatsapp") &&
                 (allowedConversationPackages == null || allowedConversationPackages.contains("com.whatsapp")) &&
                 PackageCheckCache.isInstalled(context, "com.whatsapp")
-        val isTelegramActive = !frictionPackages.contains("org.telegram.messenger") &&
+        val isWhatsAppBusinessActive = !hiddenPackages.contains("com.whatsapp.w4b") &&
+                (allowedConversationPackages == null || allowedConversationPackages.contains("com.whatsapp.w4b")) &&
+                PackageCheckCache.isInstalled(context, "com.whatsapp.w4b")
+        val isTelegramActive = !hiddenPackages.contains("org.telegram.messenger") &&
                 (allowedConversationPackages == null || allowedConversationPackages.contains("org.telegram.messenger")) &&
                 PackageCheckCache.isInstalled(context, "org.telegram.messenger")
-        val isSmsActive = !frictionPackages.contains(defaultSmsPackage) &&
+        val isSignalActive = !hiddenPackages.contains("org.thoughtcrime.securesms") &&
+                (allowedConversationPackages == null || allowedConversationPackages.contains("org.thoughtcrime.securesms")) &&
+                PackageCheckCache.isInstalled(context, "org.thoughtcrime.securesms")
+        val isSmsActive = !hiddenPackages.contains(defaultSmsPackage) &&
                 (allowedConversationPackages == null || allowedConversationPackages.contains(defaultSmsPackage)) &&
                 PackageCheckCache.isInstalled(context, defaultSmsPackage)
 
-        if ((isWhatsAppActive || isTelegramActive || isSmsActive) &&
+        if ((isWhatsAppActive || isWhatsAppBusinessActive || isTelegramActive || isSignalActive || isSmsActive) &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
         ) {
             try {
@@ -178,6 +207,24 @@ class ConversationSearchProvider(
                             )
                         }
 
+                        if (isWhatsAppBusinessActive && cleanedNum.length >= 7) {
+                            results.add(
+                                ConversationEntity(
+                                    id = "wab:$cleanedNum",
+                                    title = "Chat with $displayName",
+                                    subtitle = "WhatsApp Business • $number",
+                                    source = "WhatsApp Business",
+                                    personAssociation = displayName,
+                                    appPackage = "com.whatsapp.w4b",
+                                    launchIntent = Intent(Intent.ACTION_VIEW, "https://api.whatsapp.com/send?phone=$cleanedNum".toUri()).apply {
+                                        setPackage("com.whatsapp.w4b")
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    },
+                                    searchableTerms = listOf(displayName, "WhatsApp Business", cleanedNum)
+                                )
+                            )
+                        }
+
                         if (isTelegramActive && cleanedNum.length >= 7) {
                             results.add(
                                 ConversationEntity(
@@ -192,6 +239,24 @@ class ConversationSearchProvider(
                                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                     },
                                     searchableTerms = listOf(displayName, "Telegram", cleanedNum)
+                                )
+                            )
+                        }
+
+                        if (isSignalActive && cleanedNum.length >= 7) {
+                            results.add(
+                                ConversationEntity(
+                                    id = "signal:$cleanedNum",
+                                    title = "Signal with $displayName",
+                                    subtitle = "Signal • $number",
+                                    source = "Signal",
+                                    personAssociation = displayName,
+                                    appPackage = "org.thoughtcrime.securesms",
+                                    launchIntent = Intent(Intent.ACTION_SENDTO, "smsto:${Uri.encode(cleanedNum)}".toUri()).apply {
+                                        setPackage("org.thoughtcrime.securesms")
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    },
+                                    searchableTerms = listOf(displayName, "Signal", cleanedNum)
                                 )
                             )
                         }
@@ -225,3 +290,7 @@ class ConversationSearchProvider(
         private val WHITESPACE_REGEX = Regex("\\s+")
     }
 }
+
+/** Shortcuts tagged with the conversation category are chats. */
+private fun looksLikeChat(s: ShortcutInfo): Boolean =
+    s.categories?.contains(ShortcutInfo.SHORTCUT_CATEGORY_CONVERSATION) == true

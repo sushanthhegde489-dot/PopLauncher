@@ -89,14 +89,20 @@ object DeepAppSearchProvider {
         )
     )
 
-    fun getDeepSearchOptions(query: String, context: Context): List<DeepSearchEntity> {
+    fun getDeepSearchOptions(
+        query: String,
+        context: Context,
+        excludedPackages: Set<String> = emptySet()
+    ): List<DeepSearchEntity> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return emptyList()
 
+        val excludedPkgNames = excludedPackages.mapTo(HashSet()) { it.substringBefore("#") }
         val pm = context.packageManager
         val results = mutableListOf<DeepSearchEntity>()
 
         for (app in supportedApps) {
+            if (app.packageName in excludedPkgNames) continue
             if (PackageCheckCache.isInstalled(context, app.packageName)) {
                 val intent = try {
                     val candidate = app.createIntent(trimmed)

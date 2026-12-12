@@ -1,5 +1,27 @@
 package com.sushanth.poplauncher.settings
 
+import androidx.compose.ui.semantics.contentDescription
+
+import androidx.compose.ui.semantics.semantics
+
+import androidx.compose.ui.semantics.Role
+
+import androidx.compose.foundation.selection.selectable
+
+import androidx.compose.material.icons.outlined.Assistant
+import androidx.compose.material.icons.outlined.Check
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sushanth.poplauncher.ui.bubbleFill
+import com.sushanth.poplauncher.ui.BubbleChip
+import com.sushanth.poplauncher.ui.bleedHorizontally
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import com.sushanth.poplauncher.accessibility.ScreenOffAccessibilityService
+import com.sushanth.poplauncher.device.DeviceVendor
+import androidx.compose.material.icons.outlined.PowerSettingsNew
+
 import android.app.Activity
 import android.app.role.RoleManager
 import android.content.ComponentName
@@ -16,6 +38,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,9 +64,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Lock
@@ -52,8 +74,6 @@ import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Smartphone
-import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -69,7 +89,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -92,7 +111,6 @@ import com.sushanth.poplauncher.MainActivity
 import com.sushanth.poplauncher.MediaAccessState
 import com.sushanth.poplauncher.R
 import com.sushanth.poplauncher.data.model.AiLaunchMode
-import com.sushanth.poplauncher.data.model.AiOverviewHistoryItem
 import com.sushanth.poplauncher.data.model.AnimationLevel
 import com.sushanth.poplauncher.data.model.AppGroup
 import com.sushanth.poplauncher.data.model.BubbleBehavior
@@ -127,8 +145,8 @@ fun SettingsScreen(
     scrollState: ScrollState = rememberScrollState(),
 ) {
     val context = LocalContext.current
-    val settings by settingsRepository.settings.collectAsState()
-    val apps by (appRepository?.installedApps?.collectAsState() ?: remember { mutableStateOf(emptyList()) })
+    val settings by settingsRepository.settings.collectAsStateWithLifecycle()
+    val apps by (appRepository?.installedApps?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptyList()) })
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var isDefaultLauncher by remember {
@@ -218,10 +236,10 @@ fun SettingsScreen(
     if (showAiDisclosure) {
         AlertDialog(
             onDismissRequest = { showAiDisclosure = false },
-            title = { Text("Enable Web & AI Overviews?", fontWeight = FontWeight.Bold) },
+            title = { Text("Enable Web & AI Overviews?", fontWeight = FontWeight.Medium) },
             text = {
                 Text(
-                    "When enabled and local search results are empty, search queries are sent over secure HTTPS to generate web summaries via DuckDuckGo or your configured Gemini API key. No personal data, contacts, or device IDs are ever transmitted.",
+                    "When enabled, search queries are sent over secure HTTPS to generate web summaries via DuckDuckGo, Wikipedia, or your configured Gemini API key. No personal data, contacts, or device IDs are ever transmitted.",
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -247,7 +265,7 @@ fun SettingsScreen(
         var keyInput by remember { mutableStateOf(settings.geminiApiKey) }
         AlertDialog(
             onDismissRequest = { showGeminiKeyDialog = false },
-            title = { Text("Gemini API Key", fontWeight = FontWeight.Bold) },
+            title = { Text("Gemini API Key", fontWeight = FontWeight.Medium) },
             text = {
                 Column {
                     Text(
@@ -354,7 +372,7 @@ fun SettingsScreen(
             title = {
                 Text(
                     text = "AI Overview History",
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     style = MaterialTheme.typography.titleLarge
                 )
             },
@@ -403,7 +421,7 @@ fun SettingsScreen(
                                         Text(
                                             text = item.query,
                                             style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.Medium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         Text(
@@ -437,7 +455,7 @@ fun SettingsScreen(
                             settingsRepository.clearAiOverviewHistory()
                         }
                     ) {
-                        Text("Clear History", color = MaterialTheme.colorScheme.error)
+                        Text("Clear history", color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -445,20 +463,23 @@ fun SettingsScreen(
     }
 
     if (showAiAssistantPicker) {
-        val aiOptions = listOf(
-            Triple("", "System Default Voice Assistant", "Standard voice interaction / assistant"),
+        val allAiOptions = listOf(
+            Triple("", "System Digital Assistant / Quick Search", "Launches system voice dictation, quick search & device actions"),
             Triple("com.google.android.apps.bard", "Google Gemini", "Gemini AI assistant & voice overlay"),
             Triple("com.openai.chatgpt", "ChatGPT", "OpenAI ChatGPT Voice & Chat"),
             Triple("com.anthropic.claude", "Claude", "Anthropic Claude"),
             Triple("ai.perplexity.app.android", "Perplexity", "Perplexity AI search & voice"),
             Triple("com.microsoft.copilot", "Microsoft Copilot", "Microsoft Copilot AI assistant")
         )
+        val aiOptions = allAiOptions.filter { (pkg, _, _) ->
+            pkg.isEmpty() || apps.any { it.matchesIdentifier(pkg) }
+        }
         AlertDialog(
             onDismissRequest = { showAiAssistantPicker = false },
             title = {
                 Text(
                     text = "Long-Press Search Assistant",
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     style = MaterialTheme.typography.titleLarge
                 )
             },
@@ -470,21 +491,20 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Text(
-                        text = "Choose which AI assistant opens when you long press the search icon on the home screen.",
+                        text = "Choose which AI assistant or digital assistant opens when you long press the search icon on the home screen",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     Text(
-                        text = "Target AI Application",
+                        text = "Available assistants",
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.primary
                     )
 
                     aiOptions.forEach { (pkg, name, desc) ->
                         val isSelected = settings.defaultAiAppPackage == pkg
-                        val isInstalled = pkg.isEmpty() || apps.any { it.matchesIdentifier(pkg) }
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -506,17 +526,17 @@ fun SettingsScreen(
                                     Text(
                                         text = name,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
                                         color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = if (isInstalled) desc else "$desc (Not installed)",
+                                        text = desc,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 if (isSelected) {
-                                    Text("✓", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                    Icon(Icons.Outlined.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -546,9 +566,9 @@ fun SettingsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = customAppLabel ?: "Choose another installed app...",
+                                    text = customAppLabel ?: "Choose another app",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = if (isCustom) FontWeight.Bold else FontWeight.Medium,
+                                    fontWeight = if (isCustom) FontWeight.Medium else FontWeight.Normal,
                                     color = if (isCustom) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
@@ -558,7 +578,7 @@ fun SettingsScreen(
                                 )
                             }
                             if (isCustom) {
-                                Text("✓", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.Outlined.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -566,9 +586,9 @@ fun SettingsScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     Text(
-                        text = "Preferred Launch Mode",
+                        text = "Opens in",
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.primary
                     )
 
@@ -595,7 +615,7 @@ fun SettingsScreen(
                                     Text(
                                         text = mode.label,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
                                         color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
@@ -608,7 +628,7 @@ fun SettingsScreen(
                                     )
                                 }
                                 if (isSelected) {
-                                    Text("✓", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                    Icon(Icons.Outlined.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -634,10 +654,51 @@ fun SettingsScreen(
         )
     }
 
+    var settingsSearchQuery by remember { mutableStateOf("") }
+
+    val showAppearanceSection = matchesSearch(
+        settingsSearchQuery,
+        "Appearance", "Accent color", "Custom color", "Palette", "Monochrome mode", "Animation level"
+    )
+    val showWallpaperSection = matchesSearch(
+        settingsSearchQuery,
+        "Wallpaper & Background", "Wallpaper", "Background", "Wallpaper dimming", "Change wallpaper"
+    )
+    val showHomeScreenSection = matchesSearch(
+        settingsSearchQuery,
+        "Home Screen", "Clock", "Show clock", "24-Hour time format", "Show date", "Date", "Hide status bar", "Floating search animation", "Music player", "Music", "Audio visualizer", "Visualizer"
+    )
+    val showGesturesSection = matchesSearch(
+        settingsSearchQuery,
+        "Gestures", "Double-tap", "Triple-tap", "Swipe down", "Swipe up", "Gesture actions"
+    )
+    val showLauncherSection = matchesSearch(
+        settingsSearchQuery,
+        "Launcher", "Default launcher", "Home app", "Friction apps", "Hidden apps", "Custom app groups"
+    )
+    val showInteractionSection = matchesSearch(
+        settingsSearchQuery,
+        "Interaction", "Bubble speed", "Bubble behavior", "Press depth", "Pop challenge", "Pop difficulty", "Maze", "Math", "Hold", "AI Assistant", "Dictation", "Voice dictation"
+    )
+    val showSearchSection = matchesSearch(
+        settingsSearchQuery,
+        "Search", "Installed apps", "System settings", "Contacts", "People", "Conversation", "Files", "Photos & videos", "Media", "AI Overview", "Gemini API Key", "Case-sensitive", "AI Assistant", "Dictation", "Voice dictation", "Long-press Search"
+    )
+    val showPrivacySection = matchesSearch(
+        settingsSearchQuery,
+        "Privacy & Permissions", "Permissions", "Privacy policy", "Data use", "About", "Storage"
+    )
+    val anyMatch = showAppearanceSection || showWallpaperSection || showHomeScreenSection || showGesturesSection || showLauncherSection || showInteractionSection || showSearchSection || showPrivacySection
+
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
+        // A transparent container gives no text colour, so set it explicitly.
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             SettingsTopBar(
+                searchQuery = settingsSearchQuery,
+                onSearchQueryChange = { settingsSearchQuery = it },
                 onBackClick = onBackClick
             )
         }
@@ -647,211 +708,345 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .navigationBarsPadding()
                 .verticalScroll(scrollState)
+                // Bottom inset inside the scroll so the last rows scroll above the gesture bar.
+                .navigationBarsPadding()
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
+                .padding(top = 10.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
 
             /*
              * --------------------------------------------------------------
-             * Appearance
+             * Look & feel
              * --------------------------------------------------------------
              */
-            SettingsSection(title = "Appearance") {
+            if (showAppearanceSection || showWallpaperSection) {
+                SettingsSection(title = "Look & feel") {
+                    if (showAppearanceSection) {
 
-                if (!settings.themePalette.isMonochrome) {
+                    if (!settings.themePalette.isMonochrome) {
 
-                    PreferenceItem(
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.ColorLens,
-                                contentDescription = null
-                            )
-                        },
-                        title = "Accent color",
-                        subtitle = "Customize the color used for actions and selections.",
-                        trailing = {
-                            AccentPreview(
-                                color = settings.themePalette.previewDot,
-                                selected = false
-                            )
-                        },
-                        onClick = {
-                            showCustomColor = true
-                        }
-                    )
-
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-
-                    PaletteChoices(
-                        selectedId = settings.themePalette.id,
-                        onSelect = {
-                            settingsRepository.setThemePalette(it)
-                        }
-                    )
-
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                }
-
-                SwitchPreferenceItem(
-                    title = "Monochrome mode",
-                    subtitle = "Use a clean monochrome style for app icons and interface.",
-                    checked = settings.themePalette.isMonochrome,
-                    onCheckedChange = { checked ->
-                        settingsRepository.setMonochromeMode(checked)
-                    }
-                )
-
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
-
-                val animationLevels = AnimationLevel.entries
-                val selectedAnimIndex = animationLevels.indexOf(settings.animationLevel).let { if (it == -1) 2 else it }
-                SegmentedPreference(
-                    title = "Animation level",
-                    options = animationLevels.map { it.label },
-                    selectedIndex = selectedAnimIndex,
-                    onSelected = { index ->
-                        settingsRepository.setAnimationLevel(animationLevels[index])
-                    }
-                )
-            }
-
-            /*
-             * --------------------------------------------------------------
-             * Wallpaper & Background
-             * --------------------------------------------------------------
-             */
-            SettingsSection(title = "Wallpaper & Background") {
-
-                SwitchPreferenceItem(
-                    title = "Wallpaper background",
-                    subtitle = "Show device wallpaper behind the launcher instead of a solid background.",
-                    checked = settings.showWallpaper,
-                    onCheckedChange = { checked ->
-                        settingsRepository.setShowWallpaper(checked)
-                    }
-                )
-
-                if (settings.showWallpaper) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-
-                    val dimOptions = listOf("None", "20%", "40%", "60%")
-                    val dimValues = listOf(0.0f, 0.2f, 0.4f, 0.6f)
-                    val selectedDimIndex = dimValues.indexOfFirst { abs(it - settings.wallpaperDim) < 0.05f }.let {
-                        if (it == -1) 0 else it
-                    }
-
-                    SegmentedPreference(
-                        title = "Wallpaper dimming",
-                        options = dimOptions,
-                        selectedIndex = selectedDimIndex,
-                        onSelected = { index ->
-                            settingsRepository.setWallpaperDim(dimValues[index])
-                        }
-                    )
-
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-
-                    PreferenceItem(
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Image,
-                                contentDescription = null
-                            )
-                        },
-                        title = "Change wallpaper",
-                        subtitle = "Open system wallpaper picker.",
-                        onClick = {
-                            val intent = Intent(Intent.ACTION_SET_WALLPAPER)
-                            runCatching {
-                                context.startActivity(Intent.createChooser(intent, "Select Wallpaper"))
+                        PreferenceItem(
+                            title = "Accent color",
+                            subtitle = "Color for actions and selections",
+                            trailing = {
+                                AccentPreview(
+                                    color = settings.themePalette.previewDot,
+                                    selected = false
+                                )
+                            },
+                            onClick = {
+                                showCustomColor = true
                             }
+                        )
+
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+
+                        PaletteChoices(
+                            selectedId = settings.themePalette.id,
+                            onSelect = {
+                                settingsRepository.setThemePalette(it)
+                            }
+                        )
+
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                    }
+
+                    SwitchPreferenceItem(
+                        title = "Monochrome mode",
+                        subtitle = "Grey app icons and interface",
+                        checked = settings.themePalette.isMonochrome,
+                        onCheckedChange = { checked ->
+                            settingsRepository.setMonochromeMode(checked)
                         }
                     )
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+
+                    val animationLevels = AnimationLevel.entries
+                    val selectedAnimIndex = animationLevels.indexOf(settings.animationLevel).let { if (it == -1) 2 else it }
+                    SegmentedPreference(
+                        title = "Animation level",
+                        subtitle = "How springy bubbles, transitions and home motion feel",
+                        options = animationLevels.map { it.label.substringBefore(" (") },
+                        selectedIndex = selectedAnimIndex,
+                        onSelected = { index ->
+                            settingsRepository.setAnimationLevel(animationLevels[index])
+                        }
+                    )
+                    }
+                    if (showWallpaperSection) {
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+
+
+                    SwitchPreferenceItem(
+                        title = "Wallpaper background",
+                        subtitle = "Show device wallpaper behind the launcher instead of a solid background",
+                        checked = settings.showWallpaper,
+                        onCheckedChange = { checked ->
+                            settingsRepository.setShowWallpaper(checked)
+                        }
+                    )
+
+                    if (settings.showWallpaper) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+
+                        val dimOptions = listOf("None", "20%", "40%", "60%")
+                        val dimValues = listOf(0.0f, 0.2f, 0.4f, 0.6f)
+                        val selectedDimIndex = dimValues.indexOfFirst { abs(it - settings.wallpaperDim) < 0.05f }.let {
+                            if (it == -1) 0 else it
+                        }
+
+                        SegmentedPreference(
+                            title = "Wallpaper dimming",
+                            subtitle = "Dim the wallpaper so text and bubbles stay readable",
+                            options = dimOptions,
+                            selectedIndex = selectedDimIndex,
+                            onSelected = { index ->
+                                settingsRepository.setWallpaperDim(dimValues[index])
+                            }
+                        )
+
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+
+                        var showWallpaperSources by remember { mutableStateOf(false) }
+                        if (showWallpaperSources) {
+                            WallpaperSourceDialog(onDismiss = { showWallpaperSources = false })
+                        }
+                        PreferenceItem(
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Image,
+                                    contentDescription = null
+                                )
+                            },
+                            title = "Change wallpaper",
+                            subtitle = if (DeviceVendor.current != DeviceVendor.OTHER) {
+                                "Use ${DeviceVendor.current.displayName}'s wallpaper app or another installed app."
+                            } else {
+                                "Choose a wallpaper app"
+                            },
+                            onClick = { showWallpaperSources = true }
+                        )
+                    }
+                    }
                 }
             }
 
             /*
              * --------------------------------------------------------------
-             * Home Screen
+             * Home screen
              * --------------------------------------------------------------
              */
-            SettingsSection(title = "Home Screen") {
+            if (showHomeScreenSection) {
+                SettingsSection(title = "Home screen") {
+                    if (!isDefaultLauncher) {
+                        PreferenceItem(
+                            title = "Default launcher",
+                            subtitle = "Make PopLauncher your home app",
+                            onClick = {
+                                requestSetDefaultLauncher(context)
+                            }
+                        )
 
-                SwitchPreferenceItem(
-                    title = "Show clock",
-                    subtitle = "Display time header on the home screen.",
-                    checked = settings.showClock,
-                    onCheckedChange = { checked ->
-                        settingsRepository.setShowClock(checked)
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
                     }
-                )
 
-                if (settings.showClock) {
+                    SwitchPreferenceItem(
+                        title = "Show clock",
+                        subtitle = "Display time header on the home screen",
+                        checked = settings.showClock,
+                        onCheckedChange = { checked ->
+                            settingsRepository.setShowClock(checked)
+                        }
+                    )
+
+                    if (settings.showClock) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+
+                        SwitchPreferenceItem(
+                            title = "24-Hour time format",
+                            subtitle = "Display time in 24-hour format (e.g. 14:30)",
+                            checked = settings.clock24Hour,
+                            onCheckedChange = { checked ->
+                                settingsRepository.setClock24Hour(checked)
+                            }
+                        )
+                    }
+
                     HorizontalDivider(
                         color = MaterialTheme.colorScheme.outlineVariant
                     )
 
                     SwitchPreferenceItem(
-                        title = "24-Hour time format",
-                        subtitle = "Display time in 24-hour format (e.g. 14:30).",
-                        checked = settings.clock24Hour,
+                        title = "Show date",
+                        subtitle = "Display current date on the home screen",
+                        checked = settings.showDate,
                         onCheckedChange = { checked ->
-                            settingsRepository.setClock24Hour(checked)
+                            settingsRepository.setShowDate(checked)
+                        }
+                    )
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+
+                    SwitchPreferenceItem(
+                        title = "Music player under the clock",
+                        subtitle = "A small player below the clock. Play works even when your music app is closed, like a headphone button.",
+                        checked = settings.showClockMusicPlayer,
+                        onCheckedChange = { checked ->
+                            settingsRepository.setShowClockMusicPlayer(checked)
+                        }
+                    )
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+
+                    SwitchPreferenceItem(
+                        title = "Clock audio visualizer",
+                        subtitle = "Little bars beside the clock that move with your music. Uses the live audio signal if microphone access is allowed.",
+                        checked = settings.showClockVisualizer,
+                        onCheckedChange = { checked ->
+                            settingsRepository.setShowClockVisualizer(checked)
+                        }
+                    )
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+
+                    SwitchPreferenceItem(
+                        title = "Hide status bar on home screen",
+                        subtitle = "Hide the system status bar on the home screen",
+                        checked = settings.hideStatusBarOnHomeScreen,
+                        onCheckedChange = { checked ->
+                            settingsRepository.setHideStatusBarOnHomeScreen(checked)
+                        }
+                    )
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+
+                    SwitchPreferenceItem(
+                        title = "Floating search animation",
+                        subtitle = "The search button drifts slowly around the home screen",
+                        checked = settings.searchAnimationEnabled,
+                        onCheckedChange = { checked ->
+                            settingsRepository.setSearchAnimationEnabled(checked)
                         }
                     )
                 }
+            }
 
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
+            /*
+             * --------------------------------------------------------------
+             * Bubbles
+             * --------------------------------------------------------------
+             */
+            if (showInteractionSection || showLauncherSection) {
+                SettingsSection(title = "Bubbles") {
 
-                SwitchPreferenceItem(
-                    title = "Show date",
-                    subtitle = "Display current date on the home screen.",
-                    checked = settings.showDate,
-                    onCheckedChange = { checked ->
-                        settingsRepository.setShowDate(checked)
-                    }
-                )
+                    SegmentedPreference(
+                        title = "Bubble speed",
+                        subtitle = "Adjust how quickly floating bubbles drift, repel, and respond to motion",
+                        options = remember { BubbleSpeed.entries.map { it.label } },
+                        selectedIndex = settings.bubbleSpeed.ordinal,
+                        onSelected = {
+                            settingsRepository.setBubbleSpeed(
+                                BubbleSpeed.entries[it]
+                            )
+                        }
+                    )
 
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
 
-                SwitchPreferenceItem(
-                    title = "Hide status bar on home screen",
-                    subtitle = "Hide the system status bar while on the home screen for an immersive view.",
-                    checked = settings.hideStatusBarOnHomeScreen,
-                    onCheckedChange = { checked ->
-                        settingsRepository.setHideStatusBarOnHomeScreen(checked)
-                    }
-                )
+                    SegmentedPreference(
+                        title = "Bubble behavior",
+                        subtitle = "How bubbles move around the screen",
+                        options = remember { BubbleBehavior.entries.map { it.label } },
+                        selectedIndex = settings.bubbleBehavior.ordinal,
+                        onSelected = {
+                            settingsRepository.setBubbleBehavior(
+                                BubbleBehavior.entries[it]
+                            )
+                        }
+                    )
 
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
 
-                SwitchPreferenceItem(
-                    title = "Floating search animation",
-                    subtitle = "Subtle floating bobbing effect on the search bar.",
-                    checked = settings.searchAnimationEnabled,
-                    onCheckedChange = { checked ->
-                        settingsRepository.setSearchAnimationEnabled(checked)
-                    }
-                )
+                    SegmentedPreference(
+                        title = "Pop challenge",
+                        subtitle = "What a friction app asks for before it opens",
+                        options = remember {
+                            PopDifficulty.entries.map {
+                                it.label.substringBefore(" (")
+                            }
+                        },
+                        selectedIndex = settings.popDifficulty.ordinal,
+                        onSelected = {
+                            settingsRepository.setPopDifficulty(
+                                PopDifficulty.entries[it]
+                            )
+                        }
+                    )
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+
+                    PreferenceItem(
+                        title = "Friction apps",
+                        subtitle = "Apps you have to pop before they open",
+                        onClick = onOpenFrictionApps
+                    )
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+
+                    PreferenceItem(
+                        title = "Hidden apps",
+                        subtitle = if (settings.hiddenAppPackages.isEmpty()) "Select apps to hide from ordinary search" else "${settings.hiddenAppPackages.size} hidden ${if (settings.hiddenAppPackages.size == 1) "app" else "apps"} • Search \"hidden apps\" to show them",
+                        onClick = onOpenHiddenApps
+                    )
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+
+                    PreferenceItem(
+                        title = "Custom app groups",
+                        subtitle = if (settings.appGroups.isEmpty()) "Group apps into folders that open as a burst of bubbles" else "${settings.appGroups.size} ${if (settings.appGroups.size == 1) "group" else "groups"} • Search a group by its name",
+                        onClick = onOpenAppGroups
+                    )
+                }
             }
 
             /*
@@ -859,168 +1054,77 @@ fun SettingsScreen(
              * Gestures
              * --------------------------------------------------------------
              */
-            SettingsSection(title = "Gestures") {
-                Text(
-                    text = "Perform gestures on the home screen to quickly open apps or actions.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
-                )
+            if (showGesturesSection || showSearchSection) {
+                SettingsSection(title = "Gestures") {
+                    Text(
+                        text = "Swipe or tap on the home screen to open apps or actions",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 8.dp)
+                    )
 
-                GestureType.entries.forEachIndexed { index, gestureType ->
-                    if (index > 0) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant
+                    GestureType.entries.forEachIndexed { index, gestureType ->
+                        if (index > 0) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
+                        }
+                        val config = settings.getGesture(gestureType)
+                        val subtitle = when (config.actionType) {
+                            GestureActionType.NONE -> "None"
+                            GestureActionType.OPEN_APP -> {
+                                val label = config.targetLabel?.takeIf { it.isNotBlank() }
+                                    ?: apps.firstOrNull { it.matchesIdentifier(config.targetPackage ?: "") }?.label
+                                    ?: "App"
+                                "Open $label"
+                            }
+                            GestureActionType.OPEN_APP_GROUP -> {
+                                val group = settings.appGroups.firstOrNull { it.id == config.targetPackage }
+                                val label = group?.name ?: config.targetLabel ?: "Select group"
+                                "Open group: $label"
+                            }
+                            GestureActionType.OPEN_SEARCH -> "Open search"
+                            GestureActionType.OPEN_SETTINGS -> "Open settings"
+                            GestureActionType.OPEN_NOTIFICATION_SHADE,
+                            @Suppress("DEPRECATION")
+                            GestureActionType.OPEN_NOTIFICATIONS -> "Open notification shade"
+                            GestureActionType.OPEN_PRIVATE_SPACE -> "Open Private Space"
+                            GestureActionType.OPEN_HIDDEN_APPS -> "Open hidden apps"
+                            GestureActionType.OPEN_DIGITAL_ASSISTANT -> "Open digital assistant"
+                            GestureActionType.TURN_SCREEN_OFF -> "Turn screen off"
+                            @Suppress("DEPRECATION")
+                            GestureActionType.LOCK_SCREEN -> "None"
+                        }
+
+                        PreferenceItem(
+                            title = gestureType.displayName,
+                            subtitle = subtitle,
+                            onClick = {
+                                configuringGesture = gestureType
+                            }
                         )
                     }
-                    val config = settings.getGesture(gestureType)
-                    val subtitle = when (config.actionType) {
-                        GestureActionType.NONE -> "None"
-                        GestureActionType.OPEN_APP -> {
-                            val label = config.targetLabel?.takeIf { it.isNotBlank() }
-                                ?: apps.firstOrNull { it.matchesIdentifier(config.targetPackage ?: "") }?.label
-                                ?: "App"
-                            "Open $label"
-                        }
-                        GestureActionType.OPEN_APP_GROUP -> {
-                            val group = settings.appGroups.firstOrNull { it.id == config.targetPackage }
-                            val label = group?.name ?: config.targetLabel ?: "Select group"
-                            "Open Group: $label"
-                        }
-                        GestureActionType.OPEN_SEARCH -> "Open search"
-                        GestureActionType.OPEN_SETTINGS -> "Open settings"
-                        GestureActionType.OPEN_NOTIFICATION_SHADE,
-                        @Suppress("DEPRECATION")
-                        GestureActionType.OPEN_NOTIFICATIONS -> "Open notification shade"
-                        GestureActionType.OPEN_PRIVATE_SPACE -> "Open Private Space"
-                        GestureActionType.OPEN_HIDDEN_APPS -> "Open Hidden Apps"
-                        @Suppress("DEPRECATION")
-                        GestureActionType.LOCK_SCREEN -> "None"
-                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     PreferenceItem(
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.TouchApp,
-                                contentDescription = null
-                            )
+                        title = "Long-press search button",
+                        subtitle = when (settings.defaultAiAppPackage) {
+                            "com.google.android.apps.bard" -> "Google Gemini (${settings.defaultAiMode.label})"
+                            "com.openai.chatgpt" -> "ChatGPT (${settings.defaultAiMode.label})"
+                            "com.anthropic.claude" -> "Claude (${settings.defaultAiMode.label})"
+                            "ai.perplexity.app.android" -> "Perplexity (${settings.defaultAiMode.label})"
+                            "com.microsoft.copilot" -> "Microsoft Copilot (${settings.defaultAiMode.label})"
+                            "" -> "Default assistant (${settings.defaultAiMode.label})"
+                            else -> {
+                                val appName = apps.firstOrNull { it.matchesIdentifier(settings.defaultAiAppPackage) }?.label ?: settings.defaultAiAppPackage
+                                "$appName (${settings.defaultAiMode.label})"
+                            }
                         },
-                        title = gestureType.displayName,
-                        subtitle = subtitle,
-                        onClick = {
-                            configuringGesture = gestureType
-                        }
+                        onClick = { showAiAssistantPicker = true }
                     )
+
                 }
-            }
-
-            /*
-             * --------------------------------------------------------------
-             * Launcher
-             * --------------------------------------------------------------
-             */
-            SettingsSection(title = "Launcher") {
-
-                if (!isDefaultLauncher) {
-                    PreferenceItem(
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Smartphone,
-                                contentDescription = null
-                            )
-                        },
-                        title = "Default launcher",
-                        subtitle = "Choose Pop Launcher as your Home app.",
-                        onClick = {
-                            requestSetDefaultLauncher(context)
-                        }
-                    )
-
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                }
-
-                PreferenceItem(
-                    title = "Friction apps",
-                    subtitle = "Choose apps that require an intentional press before opening.",
-                    onClick = onOpenFrictionApps
-                )
-
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
-
-                PreferenceItem(
-                    title = "Hidden apps",
-                    subtitle = if (settings.hiddenAppPackages.isEmpty()) "Select apps to hide from ordinary search." else "${settings.hiddenAppPackages.size} apps hidden • Revealed on \"hidden apps\" search.",
-                    onClick = onOpenHiddenApps
-                )
-
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
-
-                PreferenceItem(
-                    title = "Custom app groups",
-                    subtitle = if (settings.appGroups.isEmpty()) "Create app categories or folders that burst as floating bubbles." else "${settings.appGroups.size} groups configured • Fully searchable by name.",
-                    onClick = onOpenAppGroups
-                )
-            }
-
-            /*
-             * --------------------------------------------------------------
-             * Interaction
-             * --------------------------------------------------------------
-             */
-            SettingsSection(title = "Interaction") {
-
-                SegmentedPreference(
-                    title = "Bubble speed",
-                    options = remember { BubbleSpeed.entries.map { it.label } },
-                    selectedIndex = settings.bubbleSpeed.ordinal,
-                    onSelected = {
-                        settingsRepository.setBubbleSpeed(
-                            BubbleSpeed.entries[it]
-                        )
-                    }
-                )
-
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 4.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
-
-                SegmentedPreference(
-                    title = "Bubble behavior",
-                    options = remember { BubbleBehavior.entries.map { it.label } },
-                    selectedIndex = settings.bubbleBehavior.ordinal,
-                    onSelected = {
-                        settingsRepository.setBubbleBehavior(
-                            BubbleBehavior.entries[it]
-                        )
-                    }
-                )
-
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 4.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
-
-                SegmentedPreference(
-                    title = "Press depth",
-                    options = remember {
-                        PopDifficulty.entries.map {
-                            it.label.substringBefore(" (")
-                        }
-                    },
-                    selectedIndex = settings.popDifficulty.ordinal,
-                    onSelected = {
-                        settingsRepository.setPopDifficulty(
-                            PopDifficulty.entries[it]
-                        )
-                    }
-                )
             }
 
             /*
@@ -1028,205 +1132,195 @@ fun SettingsScreen(
              * Search
              * --------------------------------------------------------------
              */
-            SettingsSection(title = "Search") {
+            if (showSearchSection) {
+                SettingsSection(title = "Search") {
 
-                val mainActivity = context as? MainActivity
+                    val mainActivity = context as? MainActivity
 
-                SwitchPreferenceItem(
-                    title = "Installed apps",
-                    subtitle = "Search applications installed on this device.",
-                    checked = settings.enabledProviders.contains(
-                        SearchType.APP
-                    ),
-                    onCheckedChange = {
-                        settingsRepository.toggleProvider(
-                            SearchType.APP,
-                            it
-                        )
-                    }
-                )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                val personEnabled = settings.enabledProviders.contains(SearchType.PERSON)
-                val personHasPermission = remember(permissionRefreshTick, personEnabled) {
-                    mainActivity?.hasPermissionForProvider(SearchType.PERSON) ?: true
-                }
-                val personSubtitle = when {
-                    personEnabled && personHasPermission -> "Search contacts on this device."
-                    personEnabled && !personHasPermission -> "Contacts permission required — tap to grant"
-                    else -> "Search contacts after granting permission."
-                }
-
-                SwitchPreferenceItem(
-                    title = "People",
-                    subtitle = personSubtitle,
-                    checked = personEnabled,
-                    onCheckedChange = { enabled ->
-                        settingsRepository.toggleProvider(
-                            SearchType.PERSON,
-                            enabled
-                        )
-                        if (enabled && !personHasPermission) {
-                            showContactDisclosure = true
-                        }
-                    }
-                )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                val convEnabled = settings.enabledProviders.contains(SearchType.CONVERSATION)
-
-                SwitchPreferenceItem(
-                    title = "Conversation shortcuts",
-                    subtitle = "Use available launcher conversation shortcuts.",
-                    checked = convEnabled,
-                    onCheckedChange = { enabled ->
-                        settingsRepository.toggleProvider(
-                            SearchType.CONVERSATION,
-                            enabled
-                        )
-                    }
-                )
-
-                if (convEnabled) {
-                    val convPackages = settings.conversationAppPackages
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    PreferenceItem(
-                        title = "Choose conversation apps",
-                        subtitle = if (convPackages == null) "All apps enabled for shortcut search" else "${convPackages.size} apps selected",
-                        onClick = onOpenConversationApps
-                    )
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                val fileEnabled = settings.enabledProviders.contains(SearchType.FILE)
-                val fileHasAccess = remember(permissionRefreshTick, fileEnabled) {
-                    mainActivity?.hasPermissionForProvider(SearchType.FILE) ?: true
-                }
-                val fileSubtitle = if (fileHasAccess) {
-                    "Search documents, PDFs and downloads on this device"
-                } else {
-                    "Needs file access to find documents and downloads"
-                }
-
-                SwitchPreferenceItem(
-                    title = "Files",
-                    subtitle = fileSubtitle,
-                    checked = fileEnabled,
-                    onCheckedChange = { enabled ->
-                        settingsRepository.toggleProvider(
-                            SearchType.FILE,
-                            enabled
-                        )
-                        if (enabled && !fileHasAccess) {
-                            mainActivity?.requestFileSearchAccess()
-                        }
-                    }
-                )
-
-                if (fileEnabled && !fileHasAccess) {
-                    PreferenceItem(
-                        title = "Allow file access",
-                        subtitle = "Grant storage permission to index local documents",
-                        onClick = { mainActivity?.requestFileSearchAccess() }
-                    )
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                val mediaEnabled = settings.enabledProviders.contains(SearchType.MEDIA)
-                val mediaAccess = remember(permissionRefreshTick, mediaEnabled) {
-                    mainActivity?.getMediaAccessState() ?: MediaAccessState.FULL
-                }
-                val mediaSubtitle = when (mediaAccess) {
-                    MediaAccessState.FULL -> "Search local photos and videos."
-                    MediaAccessState.SELECTED_ONLY -> "Limited access (selected photos only) — tap to grant full access."
-                    MediaAccessState.DENIED -> "Media permission required — tap to grant."
-                }
-
-                SwitchPreferenceItem(
-                    title = "Photos & videos",
-                    subtitle = mediaSubtitle,
-                    checked = mediaEnabled,
-                    onCheckedChange = { enabled ->
-                        settingsRepository.toggleProvider(
-                            SearchType.MEDIA,
-                            enabled
-                        )
-                        if (enabled && (mediaAccess != MediaAccessState.FULL)) {
-                            mainActivity?.requestPermissionForProvider(SearchType.MEDIA)
-                        }
-                    }
-                )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                SwitchPreferenceItem(
-                    title = "AI Overview",
-                    subtitle = "Use AI to generate summaries when local search is insufficient.",
-                    checked = settings.enabledProviders.contains(
-                        SearchType.GOOGLE_OVERVIEW
-                    ),
-                    onCheckedChange = { isChecked ->
-                        if (isChecked) {
-                            showAiDisclosure = true
-                        } else {
+                    SwitchPreferenceItem(
+                        title = "Installed apps",
+                        subtitle = "Search applications installed on this device",
+                        checked = settings.enabledProviders.contains(
+                            SearchType.APP
+                        ),
+                        onCheckedChange = {
                             settingsRepository.toggleProvider(
-                                SearchType.GOOGLE_OVERVIEW,
-                                false
+                                SearchType.APP,
+                                it
                             )
                         }
-                    }
-                )
-
-                if (settings.enabledProviders.contains(SearchType.GOOGLE_OVERVIEW)) {
-                    PreferenceItem(
-                        title = "Gemini API Key",
-                        subtitle = if (settings.geminiApiKey.isNotBlank()) "Configured (Personal key active)" else "Not set (Using default DuckDuckGo & Wikipedia summaries)",
-                        onClick = { showGeminiKeyDialog = true }
                     )
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                    val historyCount = settings.aiOverviewHistory.size
-                    PreferenceItem(
-                        title = "AI Overview History",
-                        subtitle = if (historyCount == 0) "No search history recorded" else "$historyCount recent overview${if (historyCount == 1) "" else "s"} — tap to view",
-                        onClick = { showAiHistoryDialog = true }
+                    val personEnabled = settings.enabledProviders.contains(SearchType.PERSON)
+                    val personHasPermission = remember(permissionRefreshTick, personEnabled) {
+                        mainActivity?.hasPermissionForProvider(SearchType.PERSON) ?: true
+                    }
+                    val personSubtitle = when {
+                        personEnabled && personHasPermission -> "Search contacts on this device"
+                        personEnabled && !personHasPermission -> "Contacts permission required — tap to grant"
+                        else -> "Search contacts after granting permission"
+                    }
+
+                    SwitchPreferenceItem(
+                        title = "People",
+                        subtitle = personSubtitle,
+                        checked = personEnabled,
+                        onCheckedChange = { enabled ->
+                            settingsRepository.toggleProvider(
+                                SearchType.PERSON,
+                                enabled
+                            )
+                            if (enabled && !personHasPermission) {
+                                showContactDisclosure = true
+                            }
+                        }
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    val convEnabled = settings.enabledProviders.contains(SearchType.CONVERSATION)
+
+                    SwitchPreferenceItem(
+                        title = "Conversation shortcuts",
+                        subtitle = "Use available launcher conversation shortcuts",
+                        checked = convEnabled,
+                        onCheckedChange = { enabled ->
+                            settingsRepository.toggleProvider(
+                                SearchType.CONVERSATION,
+                                enabled
+                            )
+                        }
+                    )
+
+                    if (convEnabled) {
+                        val convPackages = settings.conversationAppPackages
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        PreferenceItem(
+                            title = "Choose conversation apps",
+                            subtitle = if (convPackages == null) "Chats from every app show in search" else "Chats from ${convPackages.size} ${if (convPackages.size == 1) "app" else "apps"} show in search",
+                            onClick = onOpenConversationApps
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    val fileEnabled = settings.enabledProviders.contains(SearchType.FILE)
+                    val fileHasAccess = remember(permissionRefreshTick, fileEnabled) {
+                        mainActivity?.hasPermissionForProvider(SearchType.FILE) ?: true
+                    }
+                    val fileSubtitle = if (fileHasAccess) {
+                        "Search documents, PDFs and downloads on this device"
+                    } else {
+                        "Needs file access to find documents and downloads"
+                    }
+
+                    SwitchPreferenceItem(
+                        title = "Files",
+                        subtitle = fileSubtitle,
+                        checked = fileEnabled,
+                        onCheckedChange = { enabled ->
+                            settingsRepository.toggleProvider(
+                                SearchType.FILE,
+                                enabled
+                            )
+                            if (enabled && !fileHasAccess) {
+                                mainActivity?.requestFileSearchAccess()
+                            }
+                        }
+                    )
+
+                    if (fileEnabled && !fileHasAccess) {
+                        PreferenceItem(
+                            title = "Allow file access",
+                            subtitle = "Grant storage permission to index local documents",
+                            onClick = { mainActivity?.requestFileSearchAccess() }
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    val mediaEnabled = settings.enabledProviders.contains(SearchType.MEDIA)
+                    val mediaAccess = remember(permissionRefreshTick, mediaEnabled) {
+                        mainActivity?.getMediaAccessState() ?: MediaAccessState.FULL
+                    }
+                    val mediaSubtitle = when (mediaAccess) {
+                        MediaAccessState.FULL -> "Search local photos and videos"
+                        MediaAccessState.SELECTED_ONLY -> "Limited access (selected photos only) — tap to grant full access"
+                        MediaAccessState.DENIED -> "Media permission required — tap to grant"
+                    }
+
+                    SwitchPreferenceItem(
+                        title = "Photos & videos",
+                        subtitle = mediaSubtitle,
+                        checked = mediaEnabled,
+                        onCheckedChange = { enabled ->
+                            settingsRepository.toggleProvider(
+                                SearchType.MEDIA,
+                                enabled
+                            )
+                            if (enabled && (mediaAccess != MediaAccessState.FULL)) {
+                                mainActivity?.requestPermissionForProvider(SearchType.MEDIA)
+                            }
+                        }
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    SwitchPreferenceItem(
+                        title = "AI Overview",
+                        subtitle = "Web and AI summaries, plus links into apps",
+                        checked = settings.enabledProviders.contains(
+                            SearchType.GOOGLE_OVERVIEW
+                        ),
+                        onCheckedChange = { isChecked ->
+                            if (isChecked) {
+                                showAiDisclosure = true
+                            } else {
+                                settingsRepository.toggleProvider(
+                                    SearchType.GOOGLE_OVERVIEW,
+                                    false
+                                )
+                            }
+                        }
+                    )
+
+                    if (settings.enabledProviders.contains(SearchType.GOOGLE_OVERVIEW)) {
+                        PreferenceItem(
+                            title = "Gemini API Key",
+                            subtitle = if (settings.geminiApiKey.isNotBlank()) "Your key is used for AI summaries" else "Summaries come from DuckDuckGo and Wikipedia",
+                            trailing = {
+                                Text(
+                                    if (settings.geminiApiKey.isNotBlank()) "Set" else "Not set",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            onClick = { showGeminiKeyDialog = true }
+                        )
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        val historyCount = settings.aiOverviewHistory.size
+                        PreferenceItem(
+                            title = "AI Overview History",
+                            subtitle = if (historyCount == 0) "No search history recorded" else "$historyCount recent overview${if (historyCount == 1) "" else "s"}",
+                            onClick = { showAiHistoryDialog = true }
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    SwitchPreferenceItem(
+                        title = "Case-sensitive app search",
+                        subtitle = "Match app names using the exact typed casing",
+                        checked = settings.caseSensitive,
+                        onCheckedChange = {
+                            settingsRepository.setCaseSensitive(it)
+                        }
                     )
                 }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                PreferenceItem(
-                    title = "Long-press Search AI Assistant",
-                    subtitle = when (settings.defaultAiAppPackage) {
-                        "com.google.android.apps.bard" -> "Google Gemini (${settings.defaultAiMode.label})"
-                        "com.openai.chatgpt" -> "ChatGPT (${settings.defaultAiMode.label})"
-                        "com.anthropic.claude" -> "Claude (${settings.defaultAiMode.label})"
-                        "ai.perplexity.app.android" -> "Perplexity (${settings.defaultAiMode.label})"
-                        "com.microsoft.copilot" -> "Microsoft Copilot (${settings.defaultAiMode.label})"
-                        "" -> "Default Voice / Assistant (${settings.defaultAiMode.label})"
-                        else -> {
-                            val appName = apps.firstOrNull { it.matchesIdentifier(settings.defaultAiAppPackage) }?.label ?: settings.defaultAiAppPackage
-                            "$appName (${settings.defaultAiMode.label})"
-                        }
-                    },
-                    onClick = { showAiAssistantPicker = true }
-                )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                SwitchPreferenceItem(
-                    title = "Case-sensitive app search",
-                    subtitle = "Match app names using the exact typed casing.",
-                    checked = settings.caseSensitive,
-                    onCheckedChange = {
-                        settingsRepository.setCaseSensitive(it)
-                    }
-                )
             }
 
             /*
@@ -1234,76 +1328,119 @@ fun SettingsScreen(
              * Privacy & Permissions
              * --------------------------------------------------------------
              */
-            SettingsSection(title = "Privacy & Permissions") {
+            if (showPrivacySection) {
+                SettingsSection(title = "Privacy & permissions") {
 
-                PreferenceItem(
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Outlined.Smartphone,
-                            contentDescription = null
-                        )
-                    },
-                    title = "Check & grant permissions",
-                    subtitle = "Request all missing system permissions for local search.",
-                    onClick = {
-                        (context as? MainActivity)?.requestSearchPermissions()
-                    }
-                )
+                    PreferenceItem(
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Security,
+                                contentDescription = null
+                            )
+                        },
+                        title = "Check & grant permissions",
+                        subtitle = "Request all missing system permissions for local search",
+                        onClick = {
+                            (context as? MainActivity)?.requestSearchPermissions()
+                        }
+                    )
 
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
 
-                PreferenceItem(
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Outlined.PrivacyTip,
-                            contentDescription = null
-                        )
-                    },
-                    title = "Privacy & data use",
-                    subtitle = "See what is stored locally and what can leave the device.",
-                    onClick = {
-                        showPrivacy = true
-                    }
-                )
-
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
-
-                PreferenceItem(
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Outlined.OpenInBrowser,
-                            contentDescription = null
-                        )
-                    },
-                    title = "Privacy policy",
-                    subtitle = if (hostedPolicyConfigured) {
-                        "Open the current hosted policy."
-                    } else {
-                        "Configure the hosted policy link before release."
-                    },
-                    onClick = {
-                        if (hostedPolicyConfigured) {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(
-                                        Intent.ACTION_VIEW,
-                                        policyUrl.toUri()
-                                    )
-                                )
-                            }
-                        } else {
+                    PreferenceItem(
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Outlined.PrivacyTip,
+                                contentDescription = null
+                            )
+                        },
+                        title = "Privacy & data use",
+                        subtitle = "See what is stored locally and what can leave the device",
+                        onClick = {
                             showPrivacy = true
                         }
+                    )
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+
+                    PreferenceItem(
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Outlined.OpenInBrowser,
+                                contentDescription = null
+                            )
+                        },
+                        title = "Privacy policy",
+                        trailing = {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.OpenInNew,
+                                contentDescription = "Opens in browser",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        subtitle = if (hostedPolicyConfigured) {
+                            "Open the current hosted policy"
+                        } else {
+                            "Configure the hosted policy link before release"
+                        },
+                        onClick = {
+                            if (hostedPolicyConfigured) {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(
+                                            Intent.ACTION_VIEW,
+                                            policyUrl.toUri()
+                                        )
+                                    )
+                                }
+                            } else {
+                                showPrivacy = true
+                            }
+                        }
+                    )
+                }
+            }
+
+            if (!anyMatch && settingsSearchQuery.isNotBlank()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 48.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Text(
+                            text = "No settings match",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "No matches for \"$settingsSearchQuery\"",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                )
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
         }
+    }
     }
 }
 
@@ -1311,38 +1448,111 @@ fun SettingsScreen(
 /* Top bar                                                                   */
 /* ========================================================================= */
 
+private fun matchesSearch(query: String, vararg terms: String): Boolean {
+    if (query.isBlank()) return true
+    val q = query.trim().lowercase()
+    val qClean = q.replace("-", "").replace(" ", "")
+    return terms.any { term ->
+        val t = term.lowercase()
+        t.contains(q) || (qClean.isNotEmpty() && t.replace("-", "").replace(" ", "").contains(qClean))
+    }
+}
+
 @Composable
 private fun SettingsTopBar(
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
     onBackClick: () -> Unit
 ) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
-            .padding(
-                start = 8.dp,
-                end = 16.dp,
-                top = 8.dp,
-                bottom = 12.dp
-            ),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp)
     ) {
-        IconButton(
-            onClick = onBackClick
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = "Back"
+            IconButton(
+                onClick = onBackClick
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = "Back"
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Text(
+                text = "Settings",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Medium
             )
         }
 
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
-        Text(
-            text = "Settings",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold
-        )
+        // Search Bar inside app settings
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Search,
+                    contentDescription = "Search settings",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+
+                Spacer(modifier = Modifier.width(10.dp))
+
+                BasicTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurface
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.weight(1f),
+                    decorationBox = { innerTextField ->
+                        if (searchQuery.isEmpty()) {
+                            Text(
+                                text = "Search settings",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                            )
+                        }
+                        innerTextField()
+                    }
+                )
+
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(
+                        onClick = { onSearchQueryChange("") },
+                        modifier = Modifier.size(40.dp) // full-size tap area; the icon stays small
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Clear search",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1362,7 +1572,7 @@ private fun SettingsSection(
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(
                 start = 4.dp,
                 bottom = 2.dp
@@ -1438,9 +1648,17 @@ private fun PreferenceItem(
             )
         }
 
+        Spacer(modifier = Modifier.width(12.dp))
         if (trailing != null) {
-            Spacer(modifier = Modifier.width(12.dp))
             trailing()
+        } else {
+            // Rows without a control open something: show that they lead somewhere.
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }
@@ -1469,7 +1687,6 @@ private fun SwitchPreferenceItem(
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
-
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -1487,7 +1704,7 @@ private fun SwitchPreferenceItem(
             )
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(16.dp))
 
         Switch(
             checked = checked,
@@ -1504,65 +1721,53 @@ private fun SwitchPreferenceItem(
 /* Segmented choice                                                           */
 /* ========================================================================= */
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SegmentedPreference(
     title: String,
     options: List<String>,
     selectedIndex: Int,
-    onSelected: (Int) -> Unit
+    onSelected: (Int) -> Unit,
+    subtitle: String? = null
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = 2.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
 
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Medium
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium
+                )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        // Options wrap onto a second line instead of running off the edge; lined up with the title.
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
 
             options.forEachIndexed { index, option ->
-
-                val selected = index == selectedIndex
-
-                Surface(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            onSelected(index)
-                        },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
-                    }
-                ) {
-                    Text(
-                        text = option,
-                        modifier = Modifier.padding(
-                            horizontal = 16.dp,
-                            vertical = 10.dp
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        maxLines = 1
-                    )
-                }
+                BubbleChip(
+                    label = option,
+                    selected = index == selectedIndex,
+                    onClick = { onSelected(index) }
+                )
             }
         }
     }
@@ -1581,18 +1786,40 @@ private fun PaletteChoices(
         ThemePalette.entries.filterNot { it.isMonochrome }
     }
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(
-                rememberScrollState()
-            )
-            .padding(
-                vertical = 10.dp
-            ),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        Row(modifier = Modifier.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                text = "Preset color palettes",
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = "Color theme for bubbles, gestures and selections",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        }
+
+        Row(
+            modifier = Modifier
+                .bleedHorizontally(16.dp)
+                .horizontalScroll(
+                    rememberScrollState()
+                )
+                .padding(
+                    vertical = 4.dp,
+                    horizontal = 18.dp
+                ),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
 
         nonMonochromePalettes.forEach { palette ->
 
@@ -1602,9 +1829,12 @@ private fun PaletteChoices(
                 modifier = Modifier
                     .width(48.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .clickable {
-                        onSelect(palette)
-                    }
+                    .selectable(
+                        selected = selected,
+                        role = Role.RadioButton,
+                        onClick = { onSelect(palette) }
+                    )
+                    .semantics { contentDescription = palette.displayName }
                     .padding(
                         vertical = 6.dp
                     ),
@@ -1617,6 +1847,7 @@ private fun PaletteChoices(
                     selected = selected
                 )
             }
+        }
         }
     }
 }
@@ -1639,10 +1870,7 @@ private fun AccentPreview(
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .background(
-                        MaterialTheme.colorScheme.primaryContainer,
-                        CircleShape
-                    )
+                    .border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
             )
         }
 
@@ -1651,10 +1879,7 @@ private fun AccentPreview(
                 .size(
                     if (selected) 28.dp else 30.dp
                 )
-                .background(
-                    color,
-                    CircleShape
-                )
+                .bubbleFill(color)
         )
     }
 }
@@ -1673,7 +1898,7 @@ private fun PrivacyDialog(
         title = {
             Text(
                 text = "Privacy & data",
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Medium
             )
         },
 
@@ -1743,7 +1968,7 @@ private fun PolicySection(
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.Medium
         )
 
         Text(
@@ -1769,7 +1994,7 @@ private fun ContactDisclosureDialog(
         title = {
             Text(
                 text = "Enable contact search?",
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Medium
             )
         },
 
@@ -1814,9 +2039,21 @@ private fun GestureActionPickerDialog(
         @Suppress("DEPRECATION")
         GestureActionType.entries.filter {
             it != GestureActionType.OPEN_NOTIFICATIONS &&
-                    it != GestureActionType.OPEN_SETTINGS &&
-                    it != GestureActionType.LOCK_SCREEN
+                    it != GestureActionType.LOCK_SCREEN &&
+                    (it != GestureActionType.TURN_SCREEN_OFF || ScreenOffAccessibilityService.isSupported)
         }
+    }
+    val dialogContext = LocalContext.current
+    var showScreenOffDisclosure by remember { mutableStateOf(false) }
+    if (showScreenOffDisclosure) {
+        ScreenOffDisclosureDialog(
+            onAgree = {
+                showScreenOffDisclosure = false
+                onSelectAction(GestureActionType.TURN_SCREEN_OFF)
+                ScreenOffAccessibilityService.openAccessibilitySettings(dialogContext)
+            },
+            onDismiss = { showScreenOffDisclosure = false }
+        )
     }
 
     AlertDialog(
@@ -1826,7 +2063,7 @@ private fun GestureActionPickerDialog(
                 Text(
                     text = gestureType.displayName,
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Medium
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
@@ -1859,6 +2096,8 @@ private fun GestureActionPickerDialog(
                         GestureActionType.OPEN_NOTIFICATIONS -> "Notification shade"
                         GestureActionType.OPEN_PRIVATE_SPACE -> "System Private Space"
                         GestureActionType.OPEN_HIDDEN_APPS -> "Launcher Hidden Apps"
+                        GestureActionType.OPEN_DIGITAL_ASSISTANT -> "Digital Assistant"
+                        GestureActionType.TURN_SCREEN_OFF -> "Turn screen off"
                         @Suppress("DEPRECATION")
                         GestureActionType.LOCK_SCREEN -> "Lock screen"
                     }
@@ -1873,8 +2112,10 @@ private fun GestureActionPickerDialog(
                         GestureActionType.OPEN_NOTIFICATIONS -> "Expand system notifications"
                         GestureActionType.OPEN_PRIVATE_SPACE -> "Unlock Android 15 Private Space / OEM Safe"
                         GestureActionType.OPEN_HIDDEN_APPS -> "Release hidden apps as interactive floating bubbles"
+                        GestureActionType.OPEN_DIGITAL_ASSISTANT -> "Summon quick search, voice dictation & assistant overlay"
+                        GestureActionType.TURN_SCREEN_OFF -> "Lock the phone and switch the display off"
                         @Suppress("DEPRECATION")
-                        GestureActionType.LOCK_SCREEN -> "Instantly turn off and lock the display"
+                        GestureActionType.LOCK_SCREEN -> "Turn off and lock the screen"
                     }
                     val icon = when (action) {
                         GestureActionType.NONE -> Icons.Outlined.Close
@@ -1886,9 +2127,11 @@ private fun GestureActionPickerDialog(
                         @Suppress("DEPRECATION")
                         GestureActionType.OPEN_NOTIFICATIONS -> Icons.Outlined.Notifications
                         GestureActionType.OPEN_PRIVATE_SPACE -> Icons.Outlined.Security
-                        GestureActionType.OPEN_HIDDEN_APPS -> Icons.Outlined.AutoAwesome
+                        GestureActionType.OPEN_HIDDEN_APPS -> Icons.Outlined.Lock
+                        GestureActionType.OPEN_DIGITAL_ASSISTANT -> Icons.Outlined.Assistant
+                        GestureActionType.TURN_SCREEN_OFF -> Icons.Outlined.PowerSettingsNew
                         @Suppress("DEPRECATION")
-                        GestureActionType.LOCK_SCREEN -> Icons.Outlined.Lock
+                        GestureActionType.LOCK_SCREEN -> Icons.Outlined.Close
                     }
 
                     Row(
@@ -1908,6 +2151,9 @@ private fun GestureActionPickerDialog(
                                 when (action) {
                                     GestureActionType.OPEN_APP -> onChooseApp()
                                     GestureActionType.OPEN_APP_GROUP -> onChooseGroup()
+                                    GestureActionType.TURN_SCREEN_OFF ->
+                                        if (ScreenOffAccessibilityService.isEnabled(dialogContext)) onSelectAction(action)
+                                        else showScreenOffDisclosure = true
                                     else -> onSelectAction(action)
                                 }
                             }
@@ -1936,7 +2182,7 @@ private fun GestureActionPickerDialog(
                             Text(
                                 text = actionTitle,
                                 style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Medium,
                                 color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(2.dp))
@@ -1998,9 +2244,9 @@ private fun AppPickerDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Select Application",
+                text = "Choose an app",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Medium
             )
         },
         text = {
@@ -2012,7 +2258,7 @@ private fun AppPickerDialog(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search apps...") },
+                    placeholder = { Text("Search apps") },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Outlined.Search,
@@ -2127,9 +2373,9 @@ private fun AppGroupPickerDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Select App Group",
+                text = "Choose a group",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Medium
             )
         },
         text = {
@@ -2154,20 +2400,20 @@ private fun AppGroupPickerDialog(
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "No App Groups Created",
+                                text = "No groups yet",
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Create a group to assign it to this gesture.",
+                                text = "Create a group to assign it to this gesture",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Button(onClick = onCreateNewGroup) {
-                                Text("Create Group")
+                                Text("Create group")
                             }
                         }
                     }
@@ -2360,3 +2606,23 @@ fun requestSetDefaultLauncher(context: Context) {
         } catch (_: Exception) {}
     }
 }
+
+/** Prominent disclosure shown before sending the user to turn on the screen-off accessibility service. */
+@Composable
+fun ScreenOffDisclosureDialog(onAgree: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.PowerSettingsNew, contentDescription = null) },
+        title = { Text("Allow screen off?") },
+        text = {
+            Text(
+                "To turn the screen off with a gesture, PopLauncher uses an Android Accessibility service. " +
+                    "It is only used to lock the screen when you make your gesture. It does not read your screen, " +
+                    "see what you type, or collect any data.\n\nOn the next screen, open \"PopLauncher screen off\" and turn it on."
+            )
+        },
+        confirmButton = { TextButton(onClick = onAgree) { Text("Open settings") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Not now") } }
+    )
+}
+

@@ -1,5 +1,18 @@
 package com.sushanth.poplauncher.settings
 
+import kotlinx.coroutines.launch
+
+import androidx.compose.runtime.rememberCoroutineScope
+
+import androidx.compose.material3.SnackbarResult
+
+import androidx.compose.material3.SnackbarHostState
+
+import androidx.compose.material3.SnackbarHost
+
+import androidx.compose.material3.SnackbarDuration
+
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,7 +38,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -39,7 +51,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,8 +75,8 @@ fun FrictionAppsScreen(
     settingsRepository: SettingsRepository,
     onBackClick: () -> Unit
 ) {
-    val apps by appRepository.installedApps.collectAsState()
-    val settings by settingsRepository.settings.collectAsState()
+    val apps by appRepository.installedApps.collectAsStateWithLifecycle()
+    val settings by settingsRepository.settings.collectAsStateWithLifecycle()
     val frictionPackages = settings.frictionAppPackages
 
     var filterQuery by remember { mutableStateOf("") }
@@ -87,8 +98,23 @@ fun FrictionAppsScreen(
         }
     }
 
+    // Bulk buttons replace the whole list, so each one can be taken back.
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    fun replaceWithUndo(newSet: Set<String>, message: String) {
+        val previous = frictionPackages
+        if (previous == newSet) return
+        settingsRepository.setFrictionApps(newSet)
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) settingsRepository.setFrictionApps(previous)
+        }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column(
                 modifier = Modifier
@@ -97,48 +123,22 @@ fun FrictionAppsScreen(
                     .statusBarsPadding()
                     .padding(top = 8.dp, bottom = 12.dp, start = 16.dp, end = 16.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Outlined.Shield,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Friction Applications",
-                                color = MaterialTheme.colorScheme.onBackground,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        Text(
-                            text = "${frictionPackages.size} apps require full-name search & bubble pop",
-                            color = MaterialTheme.colorScheme.secondary,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
+                SubScreenTitleRow(
+                    title = "Friction apps",
+                    subtitle = when (val count = frictionPackages.size) {
+                        0 -> "Pick apps that should open only by full name and a pop"
+                        1 -> "1 app opens only by its full name and a pop"
+                        else -> "$count apps open only by their full name and a pop"
+                    },
+                    onBack = onBackClick
+                )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 TextField(
                     value = filterQuery,
                     onValueChange = { filterQuery = it },
-                    placeholder = { Text("Filter applications...", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp) },
+                    placeholder = { Text("Filter apps", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp) },
                     leadingIcon = {
                         Icon(Icons.Outlined.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     },
@@ -171,35 +171,35 @@ fun FrictionAppsScreen(
                                 .filter { it.packageName in distracting }
                                 .map { it.uniqueId }
                                 .toSet()
-                            settingsRepository.setFrictionApps(matchedIds)
+                            replaceWithUndo(matchedIds, "Suggested distracting apps added")
                         },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Suggest Distracting", fontSize = 11.sp, maxLines = 1)
+                        Text("Suggest", style = MaterialTheme.typography.labelLarge, maxLines = 1)
                     }
 
                     OutlinedButton(
                         onClick = {
-                            settingsRepository.setFrictionApps(apps.map { it.uniqueId }.toSet())
+                            replaceWithUndo(apps.map { it.uniqueId }.toSet(), "All apps need a pop now")
                         },
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Select All", fontSize = 11.sp, maxLines = 1)
+                        Text("Select all", style = MaterialTheme.typography.labelLarge, maxLines = 1)
                     }
 
                     OutlinedButton(
                         onClick = {
-                            settingsRepository.setFrictionApps(emptySet())
+                            replaceWithUndo(emptySet(), "Friction apps cleared")
                         },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Clear", fontSize = 11.sp, maxLines = 1)
+                        Text("Clear", style = MaterialTheme.typography.labelLarge, maxLines = 1)
                     }
                 }
             }
@@ -292,19 +292,15 @@ private fun FrictionAppRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(if (isFriction) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
-            .border(
-                1.dp,
-                if (isFriction) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                RoundedCornerShape(16.dp)
-            )
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
             .clickable(onClick = onToggle)
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         if (bitmap != null && !bitmap.isRecycled) {
             Image(
                 bitmap = bitmap.asImageBitmap(),
-                contentDescription = app.label,
+                contentDescription = null,
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
@@ -325,31 +321,22 @@ private fun FrictionAppRow(
                 Text(
                     text = app.label,
                     color = MaterialTheme.colorScheme.onBackground,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium
                 )
                 if (app.isClone) {
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "Clone",
                         color = MaterialTheme.colorScheme.primary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                if (isFriction) {
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.Outlined.Shield,
-                        contentDescription = "Friction protected",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(14.dp)
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
             Text(
-                text = if (isFriction) "Exact match + Bubble Pop" else "Standard fuzzy search",
-                color = if (isFriction) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                text = if (isFriction) "Full name and a pop to open" else "Opens normally",
+                color = if (isFriction) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp
             )
         }

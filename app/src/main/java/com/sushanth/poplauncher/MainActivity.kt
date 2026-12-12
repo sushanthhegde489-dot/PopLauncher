@@ -1,6 +1,20 @@
 package com.sushanth.poplauncher
 
+import android.content.ComponentCallbacks2
+import coil.Coil
+import coil.ImageLoader
+import coil.memory.MemoryCache
+import com.sushanth.poplauncher.util.IconUtils
+import com.sushanth.poplauncher.search.clearThumbnailCache
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sushanth.poplauncher.ui.appMotionScale
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
+import androidx.compose.ui.InternalComposeUiApi
 import android.Manifest
+import android.app.ActivityOptions
 import android.app.role.RoleManager
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
@@ -31,7 +45,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -43,6 +56,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import com.sushanth.poplauncher.data.indexing.RecentContacts
 import com.sushanth.poplauncher.data.model.AppEntity
 import com.sushanth.poplauncher.data.model.ConversationEntity
 import com.sushanth.poplauncher.data.model.PersonEntity
@@ -63,6 +77,7 @@ import com.sushanth.poplauncher.widgets.LauncherAppWidgetHost
 import com.sushanth.poplauncher.widgets.VisualWidgetPickerScreen
 import com.sushanth.poplauncher.widgets.WidgetManager
 import com.sushanth.poplauncher.widgets.custom.CustomWidgetCatalogRepository
+import com.sushanth.poplauncher.widgets.builtin.BuiltinWidgetRepository
 import com.sushanth.poplauncher.widgets.custom.CustomWidgetRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -90,6 +105,8 @@ enum class MediaAccessState {
     DENIED
 }
 
+private var imageLoaderConfigured = false
+
 class MainActivity : ComponentActivity() {
 
     private lateinit var appRepository: AppRepository
@@ -99,6 +116,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var launcherAppWidgetHost: LauncherAppWidgetHost
     private lateinit var appWidgetManager: AppWidgetManager
     private lateinit var customWidgetRepository: CustomWidgetRepository
+    private lateinit var builtinWidgetRepository: BuiltinWidgetRepository
     private lateinit var customWidgetCatalogRepository: CustomWidgetCatalogRepository
 
     private var pendingWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
@@ -106,6 +124,7 @@ class MainActivity : ComponentActivity() {
     private var pendingPinItemRequest: LauncherApps.PinItemRequest? = null
     private var packageRefreshJob: Job? = null
     private val currentScreen = mutableStateOf(LauncherScreen.HOME)
+    private val homePressCount = mutableIntStateOf(0)
 
     // Widget Bind Launcher (For permission dialog when bindAppWidgetIdIfAllowed returns false)
     private val widgetBindLauncher = registerForActivityResult(
@@ -153,14 +172,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // Widget Configure Launcher
+    // Widget Configure Launcher (fallback if AppWidgetHost.startAppWidgetConfigureActivityForResult is unavailable)
     private val widgetConfigureLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        if (result.resultCode == RESULT_OK && pendingWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-            widgetManager.addPageWidget(pendingWidgetId)
-        } else if (pendingWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-            launcherAppWidgetHost.deleteAppWidgetId(pendingWidgetId)
+        handleWidgetConfigurationResult(result.resultCode)
+    }
+
+    private fun handleWidgetConfigurationResult(resultCode: Int) {
+        val widgetId = pendingWidgetId
+        val info = pendingWidgetInfo
+        if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            val isConfigOptional = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                info != null &&
+                (info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL) != 0
+            if (resultCode == RESULT_OK || isConfigOptional) {
+                widgetManager.addPageWidget(widgetId)
+            } else {
+                launcherAppWidgetHost.deleteAppWidgetId(widgetId)
+            }
         }
         pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
         pendingWidgetInfo = null
@@ -332,7 +362,6 @@ class MainActivity : ComponentActivity() {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         missing.add(Manifest.permission.READ_MEDIA_IMAGES)
                         missing.add(Manifest.permission.READ_MEDIA_VIDEO)
-                        missing.add(Manifest.permission.READ_MEDIA_AUDIO)
                     } else {
                         missing.add(Manifest.permission.READ_EXTERNAL_STORAGE)
                     }
@@ -368,9 +397,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Coil keeps up to 25% of app memory for images by default; search thumbnails need far less. */
+    private fun configureImageLoader() {
+        if (imageLoaderConfigured) return
+        imageLoaderConfigured = true
+        val appContext = applicationContext
+        Coil.setImageLoader {
+            ImageLoader.Builder(appContext)
+                .memoryCache { MemoryCache.Builder(appContext).maxSizePercent(0.10).build() }
+                .build()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        configureImageLoader()
+        // Battery widget graph: record levels from launch, even before the widget is shown.
+        com.sushanth.poplauncher.widgets.builtin.services.BatteryHistory.start(this)
 
         appRepository = AppRepository(this)
         settingsRepository = SettingsRepository(this)
@@ -379,6 +423,7 @@ class MainActivity : ComponentActivity() {
         launcherAppWidgetHost = LauncherAppWidgetHost(this)
         appWidgetManager = AppWidgetManager.getInstance(this)
         customWidgetRepository = CustomWidgetRepository(this)
+        builtinWidgetRepository = BuiltinWidgetRepository(this)
         customWidgetCatalogRepository = CustomWidgetCatalogRepository(
             this,
             getString(R.string.custom_widgets_manifest_url)
@@ -391,13 +436,25 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // Listen for app installs/removals for the whole activity lifetime. Registering only while
+        // started missed apps installed or uninstalled while the user was in another app.
+        try {
+            getSystemService(LauncherApps::class.java)?.registerCallback(launcherAppsCallback)
+        } catch (_: Exception) {}
+
         handlePinItemRequest(intent)
 
         window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
         window.setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
 
-        setContent {
-            val settings by settingsRepository.settings.collectAsState()
+        // One speed knob for every Compose animation, driven by Settings > Animation level.
+        // Same lifecycle-aware recomposer Compose would create, plus the motion scale.
+        appMotionScale.refreshSystemScale(this)
+        @OptIn(InternalComposeUiApi::class)
+        val recomposer = window.decorView.createLifecycleAwareWindowRecomposer(appMotionScale, lifecycle)
+        setContent(parent = recomposer) {
+            val settings by settingsRepository.settings.collectAsStateWithLifecycle()
+            SideEffect { appMotionScale.appScale = settings.animationLevel.scale }
             PopLauncherTheme(palette = settings.themePalette) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -419,6 +476,7 @@ class MainActivity : ComponentActivity() {
                 currentScreen.value = LauncherScreen.HOME
             }
             searchRepository.clearSearch()
+            homePressCount.intValue++
         }
     }
 
@@ -431,12 +489,35 @@ class MainActivity : ComponentActivity() {
             null
         } ?: return
 
+        if (pinItemRequest.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) {
+            try {
+                val accepted = pinItemRequest.accept()
+                if (accepted) {
+                    val label = pinItemRequest.shortcutInfo?.shortLabel ?: "Shortcut"
+                    Toast.makeText(this, "Pinned \"$label\" to search", Toast.LENGTH_SHORT).show()
+                    if (::searchRepository.isInitialized) {
+                        searchRepository.refreshCurrentQuery()
+                    }
+                } else {
+                    Toast.makeText(this, "Shortcut pin request was rejected", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                Toast.makeText(this, "Could not pin shortcut: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+
         if (pinItemRequest.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET) {
             val providerInfo = pinItemRequest.getAppWidgetProviderInfo(this)
             if (providerInfo != null) {
                 try {
                     val allocatedId = launcherAppWidgetHost.allocateAppWidgetId()
-                    val canBind = appWidgetManager.bindAppWidgetIdIfAllowed(allocatedId, providerInfo.provider)
+                    val canBind = appWidgetManager.bindAppWidgetIdIfAllowed(
+                        allocatedId,
+                        providerInfo.profile,
+                        providerInfo.provider,
+                        null
+                    )
                     if (canBind) {
                         val bundle = Bundle().apply {
                             putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, allocatedId)
@@ -458,6 +539,7 @@ class MainActivity : ComponentActivity() {
                         val bindIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND).apply {
                             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, allocatedId)
                             putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, providerInfo.provider)
+                            putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, providerInfo.profile)
                         }
                         widgetBindLauncher.launch(bindIntent)
                     }
@@ -469,13 +551,29 @@ class MainActivity : ComponentActivity() {
     }
 
     private var lastFileAccessState: FileAccessState? = null
+    private var lastMediaAccessState: MediaAccessState? = null
+    private var lastContactsGranted: Boolean? = null
 
     override fun onResume() {
         super.onResume()
+        // The system animation scale can change while we're away (Developer options / Accessibility).
+        appMotionScale.refreshSystemScale(this)
         val fileAccess = getFileAccessState()
-        val changed = lastFileAccessState != null && lastFileAccessState != fileAccess
+        val mediaAccess = getMediaAccessState()
+        val contactsGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.READ_CONTACTS
+        ) == PackageManager.PERMISSION_GRANTED
+
+        val fileChanged = lastFileAccessState != null && lastFileAccessState != fileAccess
+        val mediaChanged = lastMediaAccessState != null && lastMediaAccessState != mediaAccess
+        val contactsChanged = lastContactsGranted != null && lastContactsGranted != contactsGranted
+
         lastFileAccessState = fileAccess
-        if (changed) {
+        lastMediaAccessState = mediaAccess
+        lastContactsGranted = contactsGranted
+
+        if (fileChanged || mediaChanged || contactsChanged) {
             searchRepository.triggerReindex()
         } else {
             searchRepository.triggerReindexIfDue()
@@ -523,10 +621,20 @@ class MainActivity : ComponentActivity() {
         try {
             launcherAppWidgetHost.startListening()
         } catch (_: Exception) {}
-        try {
-            val launcherApps = getSystemService(LauncherApps::class.java)
-            launcherApps?.registerCallback(launcherAppsCallback)
-        } catch (_: Exception) {}
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // Under memory pressure, drop bitmap caches that are cheap to rebuild. A smaller
+        // launcher is less likely to be killed, which saves a slow, battery-heavy cold start.
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+        ) {
+            IconUtils.clearCache()
+            clearThumbnailCache()
+            if (::appRepository.isInitialized) appRepository.trimMemory()
+            Coil.imageLoader(this).memoryCache?.clear()
+        }
     }
 
     override fun onStop() {
@@ -534,13 +642,12 @@ class MainActivity : ComponentActivity() {
         try {
             launcherAppWidgetHost.stopListening()
         } catch (_: Exception) {}
-        try {
-            val launcherApps = getSystemService(LauncherApps::class.java)
-            launcherApps?.unregisterCallback(launcherAppsCallback)
-        } catch (_: Exception) {}
     }
 
     override fun onDestroy() {
+        try {
+            getSystemService(LauncherApps::class.java)?.unregisterCallback(launcherAppsCallback)
+        } catch (_: Exception) {}
         packageRefreshJob?.cancel()
         if (::searchRepository.isInitialized) {
             searchRepository.close()
@@ -557,13 +664,19 @@ class MainActivity : ComponentActivity() {
             pendingWidgetId = allocatedId
             pendingWidgetInfo = info
 
-            val canBind = appWidgetManager.bindAppWidgetIdIfAllowed(allocatedId, info.provider)
+            val canBind = appWidgetManager.bindAppWidgetIdIfAllowed(
+                allocatedId,
+                info.profile,
+                info.provider,
+                null
+            )
             if (canBind) {
                 proceedAfterWidgetBound(allocatedId, info)
             } else {
                 val bindIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND).apply {
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, allocatedId)
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.profile)
                 }
                 widgetBindLauncher.launch(bindIntent)
             }
@@ -572,21 +685,85 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun createWidgetConfigOptionsBundle(): Bundle? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val options = ActivityOptions.makeBasic()
+            options.setPendingIntentBackgroundActivityStartMode(
+                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+            )
+            return options.toBundle()
+        }
+        return null
+    }
+
+    fun reconfigureWidget(appWidgetId: Int) {
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
+        val info = appWidgetManager.getAppWidgetInfo(appWidgetId) ?: return
+        if (info.configure == null) return
+        try {
+            launcherAppWidgetHost.startAppWidgetConfigureActivityForResult(
+                this,
+                appWidgetId,
+                0,
+                REQUEST_CODE_RECONFIGURE_WIDGET,
+                createWidgetConfigOptionsBundle()
+            )
+        } catch (_: Exception) {
+            try {
+                val configIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).apply {
+                    component = info.configure
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                }
+                startActivity(configIntent)
+            } catch (e: Exception) {
+                Toast.makeText(this, "Could not configure widget: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        when (requestCode) {
+            REQUEST_CODE_CONFIGURE_WIDGET -> {
+                handleWidgetConfigurationResult(resultCode)
+            }
+            REQUEST_CODE_RECONFIGURE_WIDGET -> {
+                // Reconfigured an already-placed widget; no allocation cleanup needed
+            }
+        }
+    }
+
     private fun proceedAfterWidgetBound(id: Int, info: AppWidgetProviderInfo) {
         try {
             val appWidgetInfo = appWidgetManager.getAppWidgetInfo(id) ?: info
-            if (appWidgetInfo.configure != null) {
-                val configIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).apply {
-                    component = appWidgetInfo.configure
-                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                }
+            // Widgets that mark setup as optional (common for Samsung Clock and Nothing widgets) go straight on the page.
+            val configurationOptional = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                (appWidgetInfo.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL) != 0
+            if (appWidgetInfo.configure != null && !configurationOptional) {
                 try {
-                    widgetConfigureLauncher.launch(configIntent)
+                    launcherAppWidgetHost.startAppWidgetConfigureActivityForResult(
+                        this,
+                        id,
+                        0,
+                        REQUEST_CODE_CONFIGURE_WIDGET,
+                        createWidgetConfigOptionsBundle()
+                    )
                 } catch (_: Exception) {
-                    // Fallback for third-party widgets whose configure activity is unexported or throws SecurityException
-                    widgetManager.addPageWidget(id)
-                    pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
-                    pendingWidgetInfo = null
+                    val configIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).apply {
+                        component = appWidgetInfo.configure
+                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                    }
+                    try {
+                        widgetConfigureLauncher.launch(configIntent)
+                    } catch (_: Exception) {
+                        // Fallback for third-party widgets whose configure activity cannot be launched
+                        widgetManager.addPageWidget(id)
+                        pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+                        pendingWidgetInfo = null
+                    }
                 }
             } else {
                 widgetManager.addPageWidget(id)
@@ -600,6 +777,11 @@ class MainActivity : ComponentActivity() {
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
             pendingWidgetInfo = null
         }
+    }
+
+    companion object {
+        private const val REQUEST_CODE_CONFIGURE_WIDGET = 1001
+        private const val REQUEST_CODE_RECONFIGURE_WIDGET = 1002
     }
 
     private fun launchSearchEntity(entity: SearchEntity, query: String = "") {
@@ -617,6 +799,11 @@ class MainActivity : ComponentActivity() {
                     Toast.makeText(this, "Private Space is not available on this device", Toast.LENGTH_SHORT).show()
                 }
                 return
+            }
+
+            if (entity is PersonEntity) RecentContacts.markContacted(this, entity.contactId)
+            if (entity.id.startsWith("sms_conv:")) {
+                RecentContacts.markContacted(this, entity.id.removePrefix("sms_conv:"))
             }
 
             if (entity is PersonEntity) {
@@ -711,7 +898,11 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun LauncherApp() {
         var screenState by currentScreen
-        val settings by settingsRepository.settings.collectAsState()
+        // After adding a widget to the widget page, come back to that page so it's visible.
+        var homeStartPage by remember { mutableIntStateOf(0) }
+        // Hidden apps can be opened from Settings or from home; go back to wherever it came from.
+        var hiddenAppsReturnTo by remember { mutableStateOf(LauncherScreen.HOME) }
+        val settings by settingsRepository.settings.collectAsStateWithLifecycle()
         val settingsScrollState = rememberScrollState()
 
         DisposableEffect(screenState, settings.hideStatusBarOnHomeScreen) {
@@ -730,7 +921,7 @@ class MainActivity : ComponentActivity() {
         BackHandler(enabled = screenState != LauncherScreen.HOME) {
             when (screenState) {
                 LauncherScreen.FRICTION_APPS -> screenState = LauncherScreen.SETTINGS
-                LauncherScreen.HIDDEN_APPS_SETUP -> screenState = LauncherScreen.SETTINGS
+                LauncherScreen.HIDDEN_APPS_SETUP -> screenState = hiddenAppsReturnTo
                 LauncherScreen.CONVERSATION_APPS -> screenState = LauncherScreen.SETTINGS
                 LauncherScreen.APP_GROUPS -> screenState = LauncherScreen.SETTINGS
                 LauncherScreen.SETTINGS -> screenState = LauncherScreen.HOME
@@ -748,11 +939,18 @@ class MainActivity : ComponentActivity() {
                         settingsRepository = settingsRepository,
                         widgetManager = widgetManager,
                         customWidgetRepository = customWidgetRepository,
+                        builtinWidgetRepository = builtinWidgetRepository,
                         appWidgetHost = launcherAppWidgetHost,
                         onOpenSettings = { screenState = LauncherScreen.SETTINGS },
-                        onOpenHiddenAppsSetup = { screenState = LauncherScreen.HIDDEN_APPS_SETUP },
+                        onOpenHiddenAppsSetup = {
+                            hiddenAppsReturnTo = LauncherScreen.HOME
+                            screenState = LauncherScreen.HIDDEN_APPS_SETUP
+                        },
                         onAddWidgetClick = { screenState = LauncherScreen.WIDGET_PICKER },
-                        onLaunchEntity = { entity, query -> launchSearchEntity(entity, query) }
+                        onLaunchEntity = { entity, query -> launchSearchEntity(entity, query) },
+                        startPage = homeStartPage,
+                        onStartPageShown = { homeStartPage = 0 },
+                        homePressCount = homePressCount.intValue
                     )
                 }
                 LauncherScreen.SETTINGS -> {
@@ -762,7 +960,10 @@ class MainActivity : ComponentActivity() {
                         onBackClick = { screenState = LauncherScreen.HOME },
                         onOpenFrictionApps = { screenState = LauncherScreen.FRICTION_APPS },
                         onOpenConversationApps = { screenState = LauncherScreen.CONVERSATION_APPS },
-                        onOpenHiddenApps = { screenState = LauncherScreen.HIDDEN_APPS_SETUP },
+                        onOpenHiddenApps = {
+                            hiddenAppsReturnTo = LauncherScreen.SETTINGS
+                            screenState = LauncherScreen.HIDDEN_APPS_SETUP
+                        },
                         onOpenAppGroups = { screenState = LauncherScreen.APP_GROUPS },
                         scrollState = settingsScrollState
                     )
@@ -780,7 +981,7 @@ class MainActivity : ComponentActivity() {
                         settingsRepository = settingsRepository,
                         onComplete = {
                             settingsRepository.setHasSetupHiddenApps(completed = true)
-                            screenState = LauncherScreen.HOME
+                            screenState = hiddenAppsReturnTo
                         }
                     )
                 }
@@ -803,8 +1004,16 @@ class MainActivity : ComponentActivity() {
                         customWidgetRepository = customWidgetRepository,
                         customWidgetCatalogRepository = customWidgetCatalogRepository,
                         onWidgetSelected = { info ->
+                            homeStartPage = 1
                             screenState = LauncherScreen.HOME
                             handleWidgetSelection(info)
+                        },
+                        onBuiltinWidgetSelected = { type, style, onHome ->
+                            builtinWidgetRepository.add(type, style, onHome = onHome)
+                            homeStartPage = if (onHome) 0 else 1
+                            screenState = LauncherScreen.HOME
+                            val where = if (onHome) "home screen" else "widget page"
+                            Toast.makeText(this@MainActivity, "${type.label} added to the $where", Toast.LENGTH_SHORT).show()
                         },
                         onDismiss = { screenState = LauncherScreen.HOME }
                     )

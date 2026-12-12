@@ -76,6 +76,28 @@ class MultiBubblePhysicsEngine(
         this.obstacleRadius = 0f
     }
 
+    /** Solid rectangles (home widgets) the bubbles bounce off. */
+    var rectObstacles: List<RectObstacle> = emptyList()
+
+    /**
+     * Where bubbles are launched from (top-left, px), e.g. the search button.
+     * When set before the first bounds update, bubbles fan out upward from here.
+     */
+    var spawnOrigin: Pair<Float, Float>? = null
+
+    private fun collideWithRects(body: BubbleBody) {
+        if (rectObstacles.isEmpty()) return
+        val r = bubbleSizePx / 2f
+        val hit = collideCircleWithRects(
+            body.posX + r, body.posY + r, collisionDiameter / 2f,
+            body.velX, body.velY, rectObstacles, config.edgeBounce
+        ) ?: return
+        body.posX = hit[0] - r
+        body.posY = hit[1] - r
+        body.velX = hit[2]
+        body.velY = hit[3]
+    }
+
     val bodies: List<BubbleBody> = apps.mapIndexed { index, app ->
         BubbleBody(app = app, seedIndex = index)
     }
@@ -111,7 +133,8 @@ class MultiBubblePhysicsEngine(
         this.maxBoundY = safeMaxY
 
         if (!isInitialized && safeMaxX > safeMinX && safeMaxY > safeMinY) {
-            spawnAllDistributed()
+            val origin = spawnOrigin
+            if (origin != null) launchAllFrom(origin.first, origin.second) else spawnAllDistributed()
         } else {
             // Keep all bodies clamped within new bounds
             for (body in bodies) {
@@ -172,6 +195,26 @@ class MultiBubblePhysicsEngine(
         isInitialized = true
     }
 
+    /** Puts every bubble at one point and fans them out upward in random directions. */
+    fun launchAllFrom(x: Float, y: Float) {
+        if (maxBoundX <= minBoundX || maxBoundY <= minBoundY || bodies.isEmpty()) return
+        val count = bodies.size
+        val jitter = bubbleSizePx * 0.15f
+        bodies.forEachIndexed { i, b ->
+            b.posX = (x + (Random.nextFloat() - 0.5f) * jitter).coerceIn(minBoundX, maxBoundX)
+            b.posY = (y + (Random.nextFloat() - 0.5f) * jitter).coerceIn(minBoundY, maxBoundY)
+            // Spread evenly across the upper half-circle, with a little randomness.
+            val slot = if (count == 1) 0.5f else i / (count - 1f)
+            val deg = -160.0 + slot * 140.0 + (Random.nextDouble() - 0.5) * 24.0
+            val angle = Math.toRadians(deg).toFloat()
+            val speed = speedMultiplier * (2.4f + Random.nextFloat() * 1.0f)
+            b.velX = cos(angle) * speed
+            b.velY = sin(angle) * speed
+        }
+        bodies.forEach { it.idleElapsedSeconds = config.idleDelayMs / 1000f }
+        isInitialized = true
+    }
+
     fun startDrag(id: String) {
         val body = bodies.firstOrNull { it.app.id == id } ?: return
         body.isDragging = true
@@ -201,6 +244,12 @@ class MultiBubblePhysicsEngine(
             }
         }
 
+        // Dynamically compute and smooth drag velocity so collisions transfer natural momentum!
+        val dx = targetX - body.posX
+        val dy = targetY - body.posY
+        body.velX = body.velX * 0.35f + dx * 28f * 0.65f
+        body.velY = body.velY * 0.35f + dy * 28f * 0.65f
+
         body.posX = targetX.coerceIn(minBoundX, maxBoundX)
         body.posY = targetY.coerceIn(minBoundY, maxBoundY)
     }
@@ -210,9 +259,11 @@ class MultiBubblePhysicsEngine(
         body.isDragging = false
         body.idleElapsedSeconds = 0f
         val speed = sqrt(flingVx * flingVx + flingVy * flingVy)
-        if (speed > 50f) {
-            body.velX = flingVx.coerceIn(-1800f, 1800f)
-            body.velY = flingVy.coerceIn(-1800f, 1800f)
+        if (speed > 40f) {
+            val maxFling = speedMultiplier * 4.0f
+            val scale = if (speed > maxFling) maxFling / speed else 1f
+            body.velX = flingVx * scale * 0.88f
+            body.velY = flingVy * scale * 0.88f
         } else {
             val angle = Random.nextFloat() * 2f * Math.PI.toFloat()
             body.velX = cos(angle) * (speedMultiplier * 0.8f)
@@ -260,8 +311,14 @@ class MultiBubblePhysicsEngine(
                 BubbleBehavior.CONTINUOUS -> {
                     val curSpeed = sqrt(body.velX * body.velX + body.velY * body.velY)
                     if (curSpeed < speedMultiplier * 0.8f * recoveryFactor) {
-                        body.velX *= 1.04f
-                        body.velY *= 1.04f
+                        if (curSpeed < 1f) {
+                            val angle = Random.nextFloat() * 2f * Math.PI.toFloat()
+                            body.velX = cos(angle) * speedMultiplier * 0.3f * recoveryFactor
+                            body.velY = sin(angle) * speedMultiplier * 0.3f * recoveryFactor
+                        } else {
+                            body.velX *= 1.04f
+                            body.velY *= 1.04f
+                        }
                     }
                 }
             }
@@ -320,6 +377,11 @@ class MultiBubblePhysicsEngine(
             }
         }
 
+        // 2c. Solid home screen widgets
+        for (body in bodies) {
+            if (!body.isDragging) collideWithRects(body)
+        }
+
         // 3. Wall collisions & clamping
         val bounce = config.edgeBounce
         for (body in bodies) {
@@ -372,11 +434,15 @@ class MultiBubblePhysicsEngine(
 
                     // Position separation
                     if (b1.isDragging && !b2.isDragging) {
-                        b2.posX += nx * overlap
-                        b2.posY += ny * overlap
+                        b2.posX += nx * overlap * 1.05f
+                        b2.posY += ny * overlap * 1.05f
+                        b2.velX += nx * 45f
+                        b2.velY += ny * 45f
                     } else if (b2.isDragging && !b1.isDragging) {
-                        b1.posX -= nx * overlap
-                        b1.posY -= ny * overlap
+                        b1.posX -= nx * overlap * 1.05f
+                        b1.posY -= ny * overlap * 1.05f
+                        b1.velX -= nx * 45f
+                        b1.velY -= ny * 45f
                     } else if (!b1.isDragging && !b2.isDragging) {
                         val half = overlap * 0.5f
                         b1.posX -= nx * half
@@ -400,11 +466,11 @@ class MultiBubblePhysicsEngine(
                                 b2.velX += impulse * nx
                                 b2.velY += impulse * ny
                             } else if (b1.isDragging && !b2.isDragging) {
-                                b2.velX += impulse * 2f * nx
-                                b2.velY += impulse * 2f * ny
+                                b2.velX += impulse * 1.75f * nx
+                                b2.velY += impulse * 1.75f * ny
                             } else if (b2.isDragging && !b1.isDragging) {
-                                b1.velX -= impulse * 2f * nx
-                                b1.velY -= impulse * 2f * ny
+                                b1.velX -= impulse * 1.75f * nx
+                                b1.velY -= impulse * 1.75f * ny
                             }
                         }
                     }

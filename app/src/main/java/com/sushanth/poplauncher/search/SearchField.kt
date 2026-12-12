@@ -59,7 +59,7 @@ fun SearchField(
             .fillMaxWidth()
             .height(56.dp)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f))
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), CircleShape)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.CenterStart
@@ -85,7 +85,7 @@ fun SearchField(
                     Text(
                         text = placeholderText,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        fontSize = 15.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Normal
                     )
                 }
@@ -96,7 +96,7 @@ fun SearchField(
                     singleLine = true,
                     textStyle = TextStyle(
                         color = MaterialTheme.colorScheme.onBackground,
-                        fontSize = 15.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Normal
                     ),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),

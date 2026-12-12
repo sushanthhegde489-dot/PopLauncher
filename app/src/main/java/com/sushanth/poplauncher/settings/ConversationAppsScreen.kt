@@ -1,5 +1,6 @@
 package com.sushanth.poplauncher.settings
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,7 +39,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,8 +63,8 @@ fun ConversationAppsScreen(
     settingsRepository: SettingsRepository,
     onBackClick: () -> Unit
 ) {
-    val apps by appRepository.installedApps.collectAsState()
-    val settings by settingsRepository.settings.collectAsState()
+    val apps by appRepository.installedApps.collectAsStateWithLifecycle()
+    val settings by settingsRepository.settings.collectAsStateWithLifecycle()
     val allowedPackages = settings.conversationAppPackages
     val isMonochrome = LocalIsMonochromeTheme.current
 
@@ -102,48 +102,18 @@ fun ConversationAppsScreen(
                     .statusBarsPadding()
                     .padding(top = 8.dp, bottom = 12.dp, start = 16.dp, end = 16.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Outlined.Forum,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Conversation Shortcut Apps",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                        }
-                        Text(
-                            text = if (allowedPackages == null) "All apps enabled for shortcut search" else "${allowedPackages.size} apps enabled",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                SubScreenTitleRow(
+                    title = "Conversation apps",
+                    subtitle = if (allowedPackages == null) "Chats from every app show in search" else "Chats from ${allowedPackages.size} ${if (allowedPackages.size == 1) "app" else "apps"} show in search",
+                    onBack = onBackClick
+                )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 TextField(
                     value = filterQuery,
                     onValueChange = { filterQuery = it },
-                    placeholder = { Text("Filter installed apps...", fontSize = 14.sp) },
+                    placeholder = { Text("Filter apps", style = MaterialTheme.typography.bodyMedium) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Outlined.Search,
@@ -186,8 +156,8 @@ fun ConversationAppsScreen(
                         )
                     ) {
                         Text(
-                            text = if (allowedPackages == null) "Clear All" else "Enable All",
-                            fontSize = 12.sp
+                            text = if (allowedPackages == null) "Turn all off" else "Turn all on",
+                            style = MaterialTheme.typography.labelLarge
                         )
                     }
                 }
@@ -277,7 +247,7 @@ fun ConversationAppsScreen(
                             ) {
                                 Text(
                                     text = app.label.take(1).uppercase(),
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -288,13 +258,17 @@ fun ConversationAppsScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = app.label,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = if (app.isClone) "Dual / Cloned App Shortcuts" else "Direct App Shortcuts",
-                                style = MaterialTheme.typography.labelSmall,
+                                text = when {
+                                    app.isClone -> "Clone"
+                                    isEnabled -> "Chats show in search"
+                                    else -> "Chats hidden from search"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
                                 color = if (app.isClone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
                             )

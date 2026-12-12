@@ -1,5 +1,6 @@
 package com.sushanth.poplauncher.settings
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -43,7 +44,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,8 +68,8 @@ fun AppGroupsScreen(
     settingsRepository: SettingsRepository,
     onBackClick: () -> Unit
 ) {
-    val apps by appRepository.installedApps.collectAsState()
-    val settings by settingsRepository.settings.collectAsState()
+    val apps by appRepository.installedApps.collectAsStateWithLifecycle()
+    val settings by settingsRepository.settings.collectAsStateWithLifecycle()
     val groups = settings.appGroups
     val isMonochrome = LocalIsMonochromeTheme.current
 
@@ -84,43 +84,17 @@ fun AppGroupsScreen(
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface)
                     .statusBarsPadding()
-                    .padding(top = 8.dp, bottom = 12.dp, start = 8.dp, end = 16.dp)
+                    .padding(top = 8.dp, bottom = 12.dp, start = 16.dp, end = 16.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Outlined.Folder,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "App Groups",
-                                color = MaterialTheme.colorScheme.onBackground,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        Text(
-                            text = "${groups.size} custom groups • Float as interactive bubbles",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
+                SubScreenTitleRow(
+                    title = "App groups",
+                    subtitle = when (groups.size) {
+                        0 -> "Search a group's name to burst its apps into bubbles"
+                        1 -> "1 group • Search its name to open it as bubbles"
+                        else -> "${groups.size} groups • Search a name to open it as bubbles"
+                    },
+                    onBack = onBackClick
+                )
             }
         },
         floatingActionButton = {
@@ -134,9 +108,9 @@ fun AppGroupsScreen(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(imageVector = Icons.Outlined.Add, contentDescription = "New Group")
+                    Icon(imageVector = Icons.Outlined.Add, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "New Group", fontWeight = FontWeight.SemiBold)
+                    Text(text = "New group", fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -166,9 +140,9 @@ fun AppGroupsScreen(
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "No App Groups Yet",
+                        text = "No groups yet",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Spacer(modifier = Modifier.height(6.dp))
@@ -227,7 +201,7 @@ fun AppGroupsScreen(
                                 Text(
                                     text = group.name,
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
@@ -314,8 +288,8 @@ fun AppGroupEditorDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = if (group == null) "Create App Group" else "Edit App Group",
-                fontWeight = FontWeight.SemiBold
+                text = if (group == null) "New group" else "Edit group",
+                fontWeight = FontWeight.Medium
             )
         },
         text = {
@@ -327,7 +301,7 @@ fun AppGroupEditorDialog(
                 OutlinedTextField(
                     value = groupName,
                     onValueChange = { groupName = it },
-                    label = { Text("Group Name") },
+                    label = { Text("Group name") },
                     placeholder = { Text("e.g. Social, Games, Productivity") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -339,7 +313,7 @@ fun AppGroupEditorDialog(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search apps to include...") },
+                    placeholder = { Text("Search apps") },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Outlined.Search,
@@ -413,12 +387,12 @@ fun AppGroupEditorDialog(
                                 Text(
                                     text = app.label,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = if (isChecked) FontWeight.SemiBold else FontWeight.Normal,
+                                    fontWeight = if (isChecked) FontWeight.Medium else FontWeight.Normal,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 if (app.isClone) {
                                     Text(
-                                        text = "Dual / Cloned App",
+                                        text = "Clone",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.primary
                                     )

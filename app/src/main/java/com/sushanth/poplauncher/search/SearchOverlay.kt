@@ -1,8 +1,14 @@
 package com.sushanth.poplauncher.search
 
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.core.Animatable
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.ui.layout.layout
 import android.graphics.drawable.Drawable
 import android.os.UserHandle
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -61,8 +67,18 @@ fun SearchOverlay(
 
     var selectedCategory by remember(searchQuery) { mutableStateOf(SearchResultCategory.ALL) }
 
-    BackHandler(enabled = isVisible) {
-        onDismiss()
+    // Predictive back: the overlay shrinks and fades with the swipe, and springs back if cancelled.
+    val backProgress = remember { Animatable(0f) }
+    val backScope = rememberCoroutineScope()
+    PredictiveBackHandler(enabled = isVisible) { events ->
+        try {
+            events.collect { backProgress.snapTo(it.progress) }
+            onDismiss()
+            backScope.launch { delay(300); backProgress.snapTo(0f) }
+        } catch (e: CancellationException) {
+            backScope.launch { backProgress.animateTo(0f) }
+            throw e
+        }
     }
 
     LaunchedEffect(isVisible) {
@@ -84,11 +100,11 @@ fun SearchOverlay(
     }
 
     val overlayEnter = if (animationLevel == AnimationLevel.OFF) EnterTransition.None else {
-        val duration = (260 * animationLevel.scale).toInt().coerceAtLeast(80)
+        val duration = 260 // speed follows the app-wide animation level
         fadeIn(tween(duration)) + slideInVertically(tween(duration)) { it / 3 }
     }
     val overlayExit = if (animationLevel == AnimationLevel.OFF) ExitTransition.None else {
-        val duration = (200 * animationLevel.scale).toInt().coerceAtLeast(80)
+        val duration = 200
         fadeOut(tween(duration)) + slideOutVertically(tween(duration)) { it / 3 }
     }
 
@@ -101,7 +117,14 @@ fun SearchOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.92f))
+                // Read in the draw phase so the swipe doesn't recompose the whole overlay.
+                .graphicsLayer {
+                    val p = backProgress.value
+                    scaleX = 1f - 0.08f * p
+                    scaleY = 1f - 0.08f * p
+                    alpha = 1f - 0.4f * p
+                }
+                .background(MaterialTheme.colorScheme.background)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
@@ -149,12 +172,20 @@ fun SearchOverlay(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 // 2. Search Categories Bar (Just above the search bar)
+                // Chips scroll edge to edge instead of being cut off at the side padding.
                 SearchCategoriesBar(
                     results = searchState.standardResults,
                     webOverview = searchState.webOverview,
                     query = searchQuery,
                     selectedCategory = selectedCategory,
-                    onCategorySelect = { selectedCategory = it }
+                    onCategorySelect = { selectedCategory = it },
+                    modifier = Modifier.layout { measurable, constraints ->
+                        val bleed = 20.dp.roundToPx()
+                        val placeable = measurable.measure(
+                            constraints.copy(maxWidth = constraints.maxWidth + bleed * 2, minWidth = constraints.maxWidth + bleed * 2)
+                        )
+                        layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
+                    }
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))

@@ -1,153 +1,180 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Privacy Policy - Pop Launcher</title>
-    <style>
-        :root {
-            --primary: #8F425F;
-            --background: #FAFAFA;
-            --surface: #FFFFFF;
-            --text-primary: #1C1B1F;
-            --text-secondary: #49454F;
-            --outline: #CAC4D0;
-        }
-        @media (prefers-color-scheme: dark) {
-            :root {
-                --primary: #FFB1C8;
-                --background: #141218;
-                --surface: #1D1B20;
-                --text-primary: #E6E1E5;
-                --text-secondary: #CAC4D0;
-                --outline: #49454F;
-            }
-        }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: var(--background);
-            color: var(--text-primary);
-            margin: 0;
-            padding: 24px;
-            line-height: 1.6;
-        }
-        .container {
-            max-width: 800px;
-            margin: 0 auto;
-            background: var(--surface);
-            padding: 36px;
-            border-radius: 24px;
-            border: 1px solid var(--outline);
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-        }
-        h1 {
-            color: var(--primary);
-            margin-top: 0;
-            font-size: 2rem;
-        }
-        h2 {
-            color: var(--primary);
-            margin-top: 2rem;
-            font-size: 1.3rem;
-            border-bottom: 1px solid var(--outline);
-            padding-bottom: 8px;
-        }
-        p, li {
-            color: var(--text-secondary);
-            font-size: 1rem;
-        }
-        ul {
-            padding-left: 20px;
-        }
-        .highlight-box {
-            background: rgba(143, 66, 95, 0.08);
-            border-left: 4px solid var(--primary);
-            padding: 16px;
-            margin: 16px 0;
-            border-radius: 0 12px 12px 0;
-        }
-        .footer {
-            margin-top: 40px;
-            font-size: 0.85rem;
-            color: var(--text-secondary);
-            text-align: center;
-        }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Pop Launcher Privacy Policy">
+  <title>Pop Launcher — Privacy Policy</title>
+  <style>
+    :root { color-scheme: light dark; --bg:#faf8f8; --surface:#fffbfc; --text:#211c1e; --muted:#5f5659; --line:#d8d0d2; --accent:#8f425f; --accent-soft:#f1d4dc; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#121112; --surface:#1b191a; --text:#f3eff0; --muted:#c7bbbe; --line:#4a4245; --accent:#b85c79; --accent-soft:#4f202f; } }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; font-size:16px; line-height:1.65; }
+    main { width:min(760px, calc(100% - 32px)); margin:0 auto; padding:48px 0 64px; }
+    header { padding-bottom:32px; border-bottom:1px solid var(--line); }
+    h1 { margin:0 0 8px; font-size:clamp(30px,6vw,44px); line-height:1.1; letter-spacing:-.02em; }
+    .lead { margin:0; color:var(--muted); font-size:18px; }
+    .meta { margin-top:16px; color:var(--muted); font-size:14px; }
+    section { padding:32px 0; border-bottom:1px solid var(--line); }
+    section:last-of-type { border-bottom:0; }
+    h2 { margin:0 0 12px; font-size:22px; line-height:1.25; }
+    h3 { margin:20px 0 8px; font-size:17px; }
+    p { margin:0 0 12px; }
+    ul { margin:8px 0 12px 20px; padding:0; }
+    li + li { margin-top:6px; }
+    a { color:var(--accent); text-decoration:underline; }
+    a:hover { opacity:0.85; }
+    .badge { display:inline-block; font-size:12px; font-weight:600; padding:2px 8px; border-radius:6px; background:var(--accent-soft); color:var(--accent); margin-bottom:8px; }
+    footer { padding-top:32px; color:var(--muted); font-size:14px; }
+    @media (max-width:600px) { main { padding-top:32px; } section { padding:24px 0; } }
+    :focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+  </style>
 </head>
 <body>
-    <div class="container">
-        <h1>Privacy Policy for Pop Launcher</h1>
-        <p><strong>Effective Date:</strong> October 14, 2026</p>
-        <p><strong>Last Updated:</strong> October 14, 2026</p>
+<main>
+  <header>
+    <h1>Pop Launcher Privacy Policy</h1>
+    <p class="lead">How Pop Launcher handles information on your device, respects permissions, and interacts with remote services.</p>
+    <p class="meta">Effective date: 29 October 2026 &middot; Applies to Pop Launcher 0.1.9 and later</p>
+  </header>
 
-        <div class="highlight-box">
-            <strong>Key Privacy Commitment:</strong> Pop Launcher is designed as a privacy-first, on-device Android home screen launcher. We do not operate user accounts, do not include advertising SDKs, do not use analytics trackers, and never sell, monetize, or harvest your personal information.
-        </div>
+  <section>
+    <h2>1. Core Principles</h2>
+    <p>Pop Launcher is a distraction-free home-screen launcher for Android. It is built <strong>local-first</strong>: almost everything it does happens on your phone.</p>
+    <p>Pop Launcher:</p>
+    <ul>
+      <li>Does <strong>not</strong> have user accounts or require sign-up.</li>
+      <li>Does <strong>not</strong> include advertising, analytics, crash-reporting or tracking SDKs.</li>
+      <li>Does <strong>not</strong> run its own servers, and never uploads your installed apps, contacts, photos, files, recordings or usage statistics.</li>
+      <li>Does <strong>not</strong> sell, rent or share your personal information.</li>
+    </ul>
+    <p>The only times data leaves your device are the optional features described in sections 6, 7 and 8, and Android's own backup (section 11).</p>
+  </section>
 
-        <h2>1. Overview</h2>
-        <p>Pop Launcher ("we", "our", or "the app") is an Android application that provides a home screen replacement, application launcher, universal on-device search, and customizable widget host. This policy explains what information is processed when you use Pop Launcher and how we safeguard your privacy.</p>
+  <section>
+    <h2>2. Installed Apps</h2>
+    <span class="badge">QUERY_ALL_PACKAGES · REQUEST_DELETE_PACKAGES</span>
+    <p>As a home-screen launcher, Pop Launcher needs to see the apps installed on your device so it can:</p>
+    <ul>
+      <li>Show and launch your apps, floating bubbles, app groups and hidden apps.</li>
+      <li>Search your apps instantly.</li>
+      <li>Apply the friction timers and groups you set up.</li>
+    </ul>
+    <p>Long-pressing an app in search lets you open its system <em>App info</em> page or start an uninstall. Uninstalling always goes through Android's own confirmation prompt; Pop Launcher never removes apps by itself.</p>
+    <p>App names, package names and icons are kept in memory on your device and are never transmitted.</p>
+  </section>
 
-        <h2>2. Data Processed Locally on Your Device</h2>
-        <p>Pop Launcher processes all essential launcher functions locally on your device without transmitting data to any remote Pop Launcher servers:</p>
-        <ul>
-            <li><strong>Installed Applications:</strong> The launcher queries your device's installed packages (<code>QUERY_ALL_PACKAGES</code>) solely to display app icons on your home screen, group applications, manage hidden apps, and provide local app search. This metadata is stored in transient memory and is never transmitted off your device.</li>
-            <li><strong>Contacts &amp; People Search (Optional):</strong> If you choose to enable People Search and grant <code>READ_CONTACTS</code> permission, contact names and phone numbers are queried on-device via the Android ContactsProvider to allow quick dialing and contact search. Your contact data is strictly processed on your device and is never uploaded, shared, or transmitted.</li>
-            <li><strong>Photos, Videos, and Files (Optional):</strong> If you enable Media or File Search, the app searches local files via Android's MediaStore. File names, file paths, and local media thumbnails are kept strictly on your device.</li>
-            <li><strong>Conversation Shortcuts:</strong> The app queries shortcuts registered by your messaging apps (such as WhatsApp, Telegram, or Signal) via Android's <code>LauncherApps</code> framework to let you quickly jump to conversations from search.</li>
-            <li><strong>Widget &amp; Home Screen Configuration:</strong> Widget placements, grid configurations, bubble physics preferences, friction app choices, and theme selections are stored in your device's private app storage (Android SharedPreferences and Jetpack DataStore).</li>
-        </ul>
+  <section>
+    <h2>3. Photos, Media &amp; Files Search</h2>
+    <span class="badge">READ_MEDIA_IMAGES · READ_MEDIA_VIDEO · READ_MEDIA_AUDIO · READ_EXTERNAL_STORAGE (Android 12 and below)</span>
+    <p>Optional on-device search of your photos, videos, audio and documents. Permission is requested only when you enable these search providers, and you can allow only selected photos on Android 14+ (<code>READ_MEDIA_VISUAL_USER_SELECTED</code>).</p>
+    <p>Indexing uses Android's <code>MediaStore</code> and runs entirely on your device. Files and thumbnails are never uploaded or analysed by any server. You can revoke access in Android Settings or turn these providers off in Pop Launcher Settings.</p>
+  </section>
 
-        <h2>3. Web &amp; AI Overview Services (Optional)</h2>
-        <p>Pop Launcher includes an optional Web &amp; AI Overview search feature:</p>
-        <ul>
-            <li><strong>DuckDuckGo &amp; Wikipedia:</strong> When enabled, search queries that cannot be resolved locally may be sent over secure HTTPS to Wikipedia or DuckDuckGo to retrieve relevant encyclopedic summaries. No personal identifiers, IP logs, or device hardware IDs are transmitted with these queries.</li>
-            <li><strong>Google Gemini API:</strong> If you optionally provide your own personal Google Gemini API key in Settings, queries are sent directly to Google's Gemini API endpoint over HTTPS using your personal key. Pop Launcher does not intermediate or log these API calls.</li>
-            <li><strong>AI Search History:</strong> Your last 10 AI search summaries are stored solely in your local on-device application storage for your convenience. You can clear this history at any time with one tap from Settings.</li>
-        </ul>
+  <section>
+    <h2>4. Contacts &amp; Conversations Search</h2>
+    <span class="badge">READ_CONTACTS</span>
+    <p>Optional People and Conversations search. Contacts permission is requested only after you enable these features.</p>
+    <p>Contact names, numbers and photos are read on your device to show matches and shortcuts that open the dialer, your SMS app, or chats in messaging apps you have installed (such as WhatsApp, Telegram or Signal). Pop Launcher does not read your messages or call logs. Contact data is never uploaded, and the small local contact/conversation caches are excluded from backups.</p>
+  </section>
 
-        <h2>4. Custom Widget Catalog</h2>
-        <p>Pop Launcher allows users to browse an optional curated catalog of declarative custom widgets hosted on GitHub Pages over secure HTTPS. The catalog contains only structured JSON definitions (shapes, text layouts, and color themes). Pop Launcher never downloads, installs, or executes binary code (such as DEX, APK, or native libraries) from external sources, in full compliance with Google Play's Device and Network Abuse policies.</p>
+  <section>
+    <h2>5. Private Space &amp; Work Profiles</h2>
+    <span class="badge">ACCESS_HIDDEN_PROFILES</span>
+    <p>On Android 15 and later, Pop Launcher supports Android's Private Space. Apps in Private Space are shown only while you have unlocked it with Android's own authentication. Work-profile and Private Space apps are opened, inspected and uninstalled within their own profile. This information is never logged, exported or shared.</p>
+  </section>
 
-        <h2>5. Advertising, Analytics &amp; Third-Party SDKs</h2>
-        <p>Pop Launcher contains:</p>
-        <ul>
-            <li><strong>No Advertising SDKs:</strong> We do not display ads, and we do not bundle ad networks (such as AdMob or Unity Ads).</li>
-            <li><strong>No Analytics SDKs:</strong> We do not use third-party analytics or crash-reporting services (such as Google Firebase Analytics, Crashlytics, or Mixpanel).</li>
-            <li><strong>No Data Monetization:</strong> We do not sell, rent, or trade user data under any circumstances.</li>
-        </ul>
+  <section>
+    <h2>6. Web Overview &amp; AI Search (optional, off by default)</h2>
+    <span class="badge">INTERNET</span>
+    <p>Search is fully on-device by default. If you turn on the <strong>Web overview</strong> search provider in Settings:</p>
+    <ul>
+      <li>The text you type in search is sent over HTTPS to the <a href="https://duckduckgo.com/privacy" target="_blank" rel="noopener noreferrer">DuckDuckGo Instant Answer API</a> and the <a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy" target="_blank" rel="noopener noreferrer">Wikipedia API</a> to build a short summary. This happens as you type, so partial queries may be sent.</li>
+      <li>If you enter your own Google Gemini API key, the query is also sent to Google's Gemini API using that key. Google's <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">Gemini API terms</a> apply to those requests.</li>
+      <li>Only the query text is sent: no contacts, app lists, device identifiers or account information. Like any internet request, the provider can see your IP address.</li>
+      <li>Tapping the overview opens a Google search in your browser; "Search in installed apps" shortcuts open the app you choose (for example Drive, Photos, YouTube or Maps). Those services' own privacy policies apply once they open.</li>
+      <li>Recent overviews are saved on your device as <em>AI Overview History</em>, which you can view and clear in Settings.</li>
+    </ul>
+  </section>
 
-        <h2>6. Device Permissions and User Control</h2>
-        <p>Pop Launcher adheres to the principle of least privilege. Permissions are requested only when required for user-initiated features:</p>
-        <ul>
-            <li><code>QUERY_ALL_PACKAGES</code>: Permitted by Google Play for Home screen launcher replacement apps.</li>
-            <li><code>READ_CONTACTS</code>: Requested only if you opt-in to People Search after viewing a prominent disclosure dialog.</li>
-            <li><code>READ_MEDIA_IMAGES</code>, <code>READ_MEDIA_VIDEO</code>, <code>READ_MEDIA_AUDIO</code>: Requested only if you opt-in to Photos &amp; Media search on Android 13+.</li>
-            <li><code>READ_EXTERNAL_STORAGE</code>: Used only on Android 12 and below (capped at <code>maxSdkVersion="32"</code>) if you choose to search local files.</li>
-            <li><code>BIND_APPWIDGET</code>: Used according to the Android AppWidget host framework to allow placing interactive widgets on your home screen.</li>
-            <li><code>VIBRATE</code> &amp; <code>SET_WALLPAPER</code>: Used for tactile bubble pop haptics and setting your device wallpaper.</li>
-        </ul>
-        <p>You can revoke any runtime permission at any time through your device's <em>Settings &gt; Apps &gt; Pop Launcher &gt; Permissions</em> menu.</p>
+  <section>
+    <h2>7. Custom Widgets Catalog</h2>
+    <ul>
+      <li><strong>Catalog:</strong> Pop Launcher downloads a creator-maintained JSON catalog over HTTPS from GitHub Pages. GitHub may log the request (including your IP address) under <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub's privacy statement</a>.</li>
+      <li><strong>No remote code:</strong> Widgets are declarative layouts only. Pop Launcher never downloads or runs executable code (DEX, APK, native libraries or scripts).</li>
+      <li><strong>Public data fetches:</strong> A widget that shows public data (for example exchange rates) requests it directly from that public API over HTTPS, without personal data.</li>
+      <li><strong>Your choice:</strong> Widgets are never installed automatically. You choose Add, Update or Remove.</li>
+    </ul>
+  </section>
 
-        <h2>7. Data Retention and Deletion</h2>
-        <p>Because we do not maintain accounts or remote databases, all your preferences, search history, and widget states reside exclusively on your physical device. You can permanently delete all data at any time by:</p>
-        <ul>
-            <li>Using the "Clear History" button in Settings &gt; AI Overview History.</li>
-            <li>Clearing the app's storage via <em>Settings &gt; Apps &gt; Pop Launcher &gt; Storage &gt; Clear Storage / Clear Data</em>.</li>
-            <li>Uninstalling Pop Launcher from your device.</li>
-        </ul>
+  <section>
+    <h2>8. Built-in Widgets</h2>
+    <p>Built-in widgets run on your device. Each permission below is requested only when you add the widget that needs it.</p>
+    <ul>
+      <li><strong>Weather &amp; Quick look</strong> (<code>ACCESS_COARSE_LOCATION</code>): the city you type, or your approximate location rounded to two decimal places (about 1&nbsp;km), is sent over HTTPS to <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener noreferrer">Open-Meteo</a> to get the forecast. No account or identifier is sent.</li>
+      <li><strong>Quick look events</strong> (<code>READ_CALENDAR</code>): reads upcoming events from your calendar to display them. Nothing is uploaded.</li>
+      <li><strong>Screen time &amp; Away time</strong> (Usage Access): reads today's app usage and screen on/off events, after you grant Usage Access in system Settings. Stays on your device.</li>
+      <li><strong>Music player</strong> (Notification Access): used only to find and control the media session that is currently playing. Notification contents are not read or stored.</li>
+      <li><strong>Recorder</strong> (<code>RECORD_AUDIO</code>, screen-audio capture): records only while you are recording, with Android's capture prompt and an ongoing foreground service. Recordings are saved to <em>Recordings/PopLauncher</em> on your device and are never uploaded.</li>
+      <li><strong>Photos &amp; Collector:</strong> photos you pick are copied into Pop Launcher's private storage so the widget can display them, and are deleted when you remove the widget.</li>
+      <li><strong>Pedometer</strong> (<code>ACTIVITY_RECOGNITION</code>): reads your phone's step-counter sensor. Step counts never leave the device.</li>
+    </ul>
+  </section>
 
-        <h2>8. Children's Privacy</h2>
-        <p>Pop Launcher does not knowingly collect or solicit personal information from children under the age of 13 (or under the applicable age of consent in your jurisdiction). The app is a general utility launcher that processes data locally without account creation.</p>
+  <section>
+    <h2>9. Accessibility Service (optional)</h2>
+    <span class="badge">BIND_ACCESSIBILITY_SERVICE</span>
+    <p>Pop Launcher includes an optional Accessibility service with a single purpose: turning the screen off when you use a home-screen gesture you chose for that action. It does not read, collect or transmit screen content, text you type, or any other data. It only runs if you enable it yourself in Android's Accessibility settings, and you can turn it off there at any time.</p>
+  </section>
 
-        <h2>9. Policy Updates</h2>
-        <p>We may update this Privacy Policy periodically to reflect app improvements or regulatory updates. Any changes will be posted to this page with an updated "Last Updated" date.</p>
+  <section>
+    <h2>10. Other Permissions</h2>
+    <ul>
+      <li><code>BIND_APPWIDGET</code>: lets you place standard Android widgets on your home screen.</li>
+      <li><code>SET_WALLPAPER</code>: sets a wallpaper you choose.</li>
+      <li><code>EXPAND_STATUS_BAR</code>: opens the notification shade from a home-screen gesture.</li>
+      <li><code>VIBRATE</code>: haptic feedback for bubble pops and gestures.</li>
+      <li><code>ACCESS_NOTIFICATION_POLICY</code>: lets a widget show and toggle Do Not Disturb when you ask it to.</li>
+      <li><code>FOREGROUND_SERVICE</code> (media projection / microphone): used only while the Recorder widget is recording.</li>
+    </ul>
+    <p>You can revoke any permission at any time in <em>Settings &rarr; Apps &rarr; Pop Launcher &rarr; Permissions</em>, or remove special access (Usage, Notification, Accessibility) from the matching system Settings page.</p>
+  </section>
 
-        <h2>10. Contact Us</h2>
-        <p>If you have any questions or feedback regarding this Privacy Policy or Pop Launcher's privacy practices, please contact us via our GitHub repository or developer contact email.</p>
+  <section>
+    <h2>11. Data Stored on Your Device, Backups &amp; Deletion</h2>
+    <p>Pop Launcher stores the following only on your device:</p>
+    <ul>
+      <li>Your settings (theme, gestures, bubble options, enabled search providers, hidden and friction apps, app groups, and your Gemini API key if you entered one).</li>
+      <li>Search ranking data (which results you open for which queries) and AI Overview History.</li>
+      <li>Home-screen widget layout, built-in and custom widget configuration, and photos you added to widgets.</li>
+    </ul>
+    <p><strong>Android backup:</strong> If Android backup is turned on, Android may include Pop Launcher's settings in your device backup or device-to-device transfer, handled by Google under your Google account. Your Gemini API key, AI Overview History, the search index, contact and conversation caches, widget data and the custom-widget catalog cache are excluded from backups.</p>
+    <p><strong>How to delete your data:</strong></p>
+    <ul>
+      <li><strong>AI Overview History:</strong> <em>Pop Launcher Settings &rarr; AI Overview History &rarr; Clear History</em>.</li>
+      <li><strong>Everything:</strong> <em>Android Settings &rarr; Apps &rarr; Pop Launcher &rarr; Storage &rarr; Clear storage</em>, or uninstall the app.</li>
+      <li>Pop Launcher has no servers, so there is no server-side data to request or delete.</li>
+    </ul>
+  </section>
 
-        <div class="footer">
-            &copy; 2026 Pop Launcher. All rights reserved.
-        </div>
-    </div>
+  <section>
+    <h2>12. Children</h2>
+    <p>Pop Launcher is a general-audience utility and is not directed at children under 13. It does not knowingly collect personal information from anyone.</p>
+  </section>
+
+  <section>
+    <h2>13. Changes to this Policy</h2>
+    <p>If Pop Launcher's data practices change, this page will be updated and the effective date above will change. Material changes will also be noted in the app's release notes.</p>
+  </section>
+
+  <footer>
+    <h2>14. Contact</h2>
+    <p>Questions or concerns about this policy or Pop Launcher's privacy practices:</p>
+    <ul>
+      <li>GitHub issues: <a href="https://github.com/sushanthhegde489-dot/poplauncherprivacypolicy/issues" target="_blank" rel="noopener noreferrer">github.com/sushanthhegde489-dot/poplauncherprivacypolicy</a></li>
+      <li>The developer contact on Pop Launcher's Google Play listing.</li>
+    </ul>
+  </footer>
+</main>
 </body>
 </html>

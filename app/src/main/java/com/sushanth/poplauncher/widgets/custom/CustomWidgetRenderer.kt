@@ -1,5 +1,7 @@
 package com.sushanth.poplauncher.widgets.custom
 
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -139,7 +141,7 @@ private fun RenderWidgetElement(
                 TextSize.BIG_NUMBER -> 28.sp
                 TextSize.HERO -> 36.sp
             }
-            val fontWeight = if (element.font == TextFont.BOLD || element.size == TextSize.HERO || element.size == TextSize.BIG_NUMBER) FontWeight.SemiBold else FontWeight.Normal
+            val fontWeight = if (element.font == TextFont.BOLD || element.size == TextSize.HERO || element.size == TextSize.BIG_NUMBER) FontWeight.Medium else FontWeight.Normal
             val textColor = when (element.color) {
                 ElementColor.DEFAULT -> colors.onSurface
                 ElementColor.ACCENT -> colors.primary
@@ -173,7 +175,7 @@ private fun RenderWidgetElement(
                     contentColor = colors.onPrimaryContainer
                 )
             ) {
-                Text(text = interpolateState(element.label, state), fontWeight = FontWeight.SemiBold)
+                Text(text = interpolateState(element.label, state), fontWeight = FontWeight.Medium)
             }
         }
 
@@ -188,7 +190,7 @@ private fun RenderWidgetElement(
                     textValue = it
                     onImmediateChange(ActionType.SET_VALUE, element.targetVar, it)
                 },
-                placeholder = { Text(element.placeholder, fontSize = 13.sp) },
+                placeholder = { Text(element.placeholder, fontSize = 14.sp) },
                 trailingIcon = {
                     IconButton(onClick = {
                         onButtonClick(element.action, element.targetVar, element.param.ifEmpty { textValue })
@@ -237,7 +239,7 @@ private fun RenderWidgetElement(
                     Text(
                         text = "${currentVal.roundToInt()}",
                         style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         color = colors.primary
                     )
                 }
@@ -300,10 +302,11 @@ private fun RenderWidgetElement(
                     .background(colors.surfaceContainerHighest),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = if (url.startsWith("http")) "📷 [Image: $url]" else url.ifEmpty { "🖼️" },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant
+                Icon(
+                    imageVector = Icons.Outlined.Image,
+                    contentDescription = url.ifEmpty { "Image" },
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
@@ -421,7 +424,12 @@ private fun RenderWidgetElement(
                                 },
                                 modifier = Modifier.size(32.dp)
                             ) {
-                                Text("✕", fontSize = 12.sp, color = colors.error)
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "Remove",
+                                    tint = colors.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
                     }

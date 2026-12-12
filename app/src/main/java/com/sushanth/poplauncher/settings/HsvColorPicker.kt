@@ -71,7 +71,7 @@ fun ColorPickerDialog(
         title = {
             Text(
                 text = "Choose accent color",
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Medium
             )
         },
         text = {

@@ -18,11 +18,13 @@ class WallpaperTileService : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
+        settingsRepository.reload()
         updateTileState()
     }
 
     override fun onClick() {
         super.onClick()
+        settingsRepository.reload()
         val currentShowWallpaper = settingsRepository.settings.value.showWallpaper
         settingsRepository.setShowWallpaper(!currentShowWallpaper)
         updateTileState()
